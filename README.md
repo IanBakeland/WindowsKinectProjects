@@ -5,7 +5,7 @@ Small Windows demos made while testing a **Kinect v2 (Xbox One)** for *Data Web*
 | Folder | What it is | Built with |
 | :--- | :--- | :--- |
 | [KinectExplorer](KinectExplorer) | Shows everything the Kinect can do: colour, depth, infrared, skeletons (6 people, 25 joints), hand states, body index, face and audio direction. Every feature has its own checkbox. | C# / WPF |
-| [KinectTouchWall](KinectTouchWall) | Turns any wall or table into a touch surface with the depth camera: draw with your fingers, several at once. | C# / WPF |
+| [KinectTouchWall](KinectTouchWall) | Turns any wall or table into a touch surface with the depth camera: the wall is measured as a plane, the corners are clicked in the colour image, and only fingers that touch the wall draw. | C# / WPF |
 | [WallDemoKinect](WallDemoKinect) | The *Data Web* wall: about 200,000 GPU particles (Three.js) that you move with your hands, as an Electron app, with a small C# bridge that sends the Kinect's skeletons over a local WebSocket. | Electron, Three.js, C# |
 
 ## What you need
