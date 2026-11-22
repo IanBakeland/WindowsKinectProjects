@@ -1,0 +1,1349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Web prototype</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden;
+    background: radial-gradient(ellipse at 50% 45%, #f4efe0 0%, #ece6d3 60%, #ddd5c0 100%);   /* blanc ivoire */
+    font-family: ui-sans-serif, -apple-system, "Helvetica Neue", Arial, sans-serif; color: #23232b; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #overlay { pointer-events: none; }
+  #panel { position: fixed; left: 16px; top: 16px; width: 270px; padding: 14px 16px;
+    background: rgba(255,255,255,.55); border: 1px solid rgba(0,0,0,.06); border-radius: 10px;
+    font-size: 12px; line-height: 1.5; backdrop-filter: blur(8px); }
+  #panel.hidden { display: none; }
+  #panel h1 { font-size: 13px; margin: 0 0 2px; font-weight: 600; letter-spacing: .02em; }
+  #panel .sub { color: #7a6f67; margin-bottom: 10px; }
+  #stats { white-space: pre; font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: #4d433c; }
+  #keys { margin-top: 10px; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; color: #7a6f67; }
+  kbd { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: #23232b;
+    background: rgba(0,0,0,.07); border-radius: 4px; padding: 0 5px; }
+  button { margin-top: 10px; width: 100%; padding: 7px 10px; font: inherit; font-weight: 600; color: #fff;
+    background: #a8172a; border: 0; border-radius: 7px; cursor: pointer; }
+  button:hover { background: #b71c25; }
+  button.secondary { margin-top: 6px; color: #23232b; background: rgba(0,0,0,.07); }
+  button.secondary:hover { background: rgba(0,0,0,.12); }
+  #msg { color: #a0461c; margin-top: 8px; }
+  #msg:empty { display: none; }
+  #preview { position: fixed; inset: auto 16px 16px auto; width: 240px; height: 180px; border-radius: 8px;
+    display: none; box-shadow: 0 2px 12px rgba(0,0,0,.15); }
+  #kpreview { position: fixed; inset: auto 16px 16px auto; width: 384px; height: 318px; border-radius: 8px;
+    display: none; box-shadow: 0 2px 12px rgba(0,0,0,.25); background: #101014; }
+  .card { position: fixed; left: 0; top: 0; width: 280px; border-radius: 10px; overflow: hidden;
+    background: rgba(255,255,255,.84); backdrop-filter: blur(10px); box-shadow: 0 10px 34px rgba(70,25,15,.2);
+    opacity: 0; transition: opacity .35s; pointer-events: none; }
+  .card.show { opacity: 1; }
+  .card img { display: block; width: 100%; height: 170px; object-fit: cover; }
+  .card .body { padding: 12px 14px 14px; }
+  .card .cat { font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+  .card h2 { margin: 2px 0 6px; font-size: 17px; font-weight: 600; color: #23232b; }
+  .card p { margin: 0; font-size: 12.5px; line-height: 1.45; color: #4d433c; }
+  .card .meta { margin-top: 10px; display: flex; justify-content: space-between; font-size: 11px; color: #8a7f77; }
+  #hint { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); font-size: 13px; color: #7a6f67;
+    letter-spacing: .03em; transition: opacity 1.5s; pointer-events: none; white-space: nowrap; }
+  /* dark theme: noir d'ivoire, matching A@W's black & white identity */
+  body[data-theme="dark"] { color: #ece6d3;
+    background: radial-gradient(ellipse at 50% 45%, #2c2c34 0%, #1f1f26 60%, #141418 100%); }
+  body[data-theme="dark"] #panel { background: rgba(22,22,28,.6); border-color: rgba(255,255,255,.08); }
+  body[data-theme="dark"] #panel .sub, body[data-theme="dark"] #keys, body[data-theme="dark"] #hint { color: #9b968a; }
+  body[data-theme="dark"] #stats { color: #c9c3b3; }
+  body[data-theme="dark"] kbd { color: #ece6d3; background: rgba(255,255,255,.1); }
+  body[data-theme="dark"] button.secondary { color: #ece6d3; background: rgba(255,255,255,.1); }
+  body[data-theme="dark"] button.secondary:hover { background: rgba(255,255,255,.16); }
+  body[data-theme="dark"] .card { background: rgba(30,30,37,.88); box-shadow: 0 10px 34px rgba(0,0,0,.45); }
+  body[data-theme="dark"] .card h2 { color: #ece6d3; }
+  body[data-theme="dark"] .card p { color: #bdb6a6; }
+  body[data-theme="dark"] .card .meta { color: #8a857a; }
+  video { display: none; }
+</style>
+<script type="importmap">
+{ "imports": {
+  "three": "./vendor/three/build/three.module.js",
+  "three/addons/": "./vendor/three/addons/"
+} }
+</script>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<canvas id="overlay"></canvas>
+<canvas id="preview" width="240" height="180"></canvas>
+<canvas id="kpreview" width="384" height="318"></canvas>
+<video id="video" playsinline muted></video>
+
+<div id="panel">
+  <h1>Data Web · A@W arrival</h1>
+  <div class="sub">Prototype: hand test</div>
+  <div id="stats"></div>
+  <button id="camBtn">Start hand tracking</button>
+  <button id="soundBtn" class="secondary">Sound on</button>
+  <div id="msg"></div>
+  <div id="keys">
+    <kbd>C</kbd><span>hand tracking on/off</span>
+    <kbd>K</kbd><span>Kinect on/off (up to 6 people, 12 hands)</span>
+    <kbd>fist</kbd><span>Kinect: close a hand or push it toward the screen to grab and open</span>
+    <kbd>L</kbd><span>Kinect mapping: hands where you stand / your whole screen</span>
+    <kbd>G</kbd><span>Kinect grab: fist + push / fist / push</span>
+    <kbd>Shift+K</kbd><span>Kinect simulator on/off (test without a Kinect)</span>
+    <kbd>pinch</kbd><span>open the nearest material (mouse: hold)</span>
+    <kbd>D</kbd><span>debug: camera or Kinect view + rings</span>
+    <kbd>M</kbd><span>mirror camera</span>
+    <kbd>R</kbd><span>reset collective memory</span>
+    <kbd>S</kbd><span>sound on/off (best with headphones)</span>
+    <kbd>T</kbd><span>dark / light background</span>
+    <kbd>F</kbd><span>fullscreen on/off</span>
+    <kbd>H</kbd><span>hide this panel</span>
+    <kbd>Shift+W</kbd><span>test watchdog recovery</span>
+  </div>
+</div>
+<div id="hint">Move your mouse through the cloud (hold to open a material) · or raise a hand in front of the Kinect</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GPUComputationRenderer } from 'three/addons/misc/GPUComputationRenderer.js';
+import { createKinect, J, BONES } from './kinect.js';
+
+// ─── Tuning ─────────────────────────────────────────────────────────────────
+const params = new URLSearchParams(location.search);
+const CFG = {
+  size: +params.get('n') || 448,   // particles = size² ≈ 200k (?n=256 for slower machines)
+  seed: 7,
+  pointSize: 2.3,
+  // fluid: the web slowly folds like fabric (fold), with turbulence on top (flow)
+  fold: 1.1,            // how far the web folds away from its rest shape
+  foldScale: 0.33,      // size of the folds (smaller = bigger folds)
+  foldSpeed: 0.07,
+  noiseScale: 0.35,     // size of the turbulence swirls
+  noiseSpeed: 0.05,
+  flow: 0.4,            // strength of the turbulence
+  homeK: 3,           // pull back to the (folded) place in the web
+  drag: 2.2,
+  maxSpeed: 7,
+  filamentShare: 0.25,  // share of particles on links between materials
+  // hands
+  handRadius: 1.3,      // world units: particles this close are picked up
+  grab: 2.6,            // how fast particles attach per second
+  release: 0.26,        // how fast they let go (≈ 4 s of following)
+  followK: 7,
+  stir: 2.0,            // hand motion pushes the fluid
+  orbitOpen: 1.2, orbitPinch: 0.28,
+  handReach: 1.25,      // camera edge → slightly beyond the screen edge
+  handSmooth: 0.45,
+  pickDist: 1.6,        // world units: how close a pinch must be to a material to open it
+  // collective memory
+  memoryRate: 0.05,
+  // sound
+  volume: 0.6,
+  mirror: true,
+  theme: params.get('theme') || 'dark',   // 'dark' or 'light' (?theme=light)
+  // Kinect v2 (kinect.js): every tracked person's two hands act like the hands above
+  kinect: {
+    use: params.get('kinect') !== 'off',   // K
+    mapping: 'wall',      // 'wall': your hands appear where you stand · 'personal': each person steers the whole screen (L)
+    grab: 'both',         // 'fist' (closed hand or lasso) · 'push' (reach toward the screen) · 'both' (G)
+    wallWidth: 3.2,       // metres across in front of the Kinect that span the screen ('wall')
+    reachW: 0.55,         // metres of arm movement sideways that span the screen ('personal')
+    reachH: 0.45,         // metres of arm movement up and down that span the screen
+    raise: true,          // a hand only counts above the hip, so people just walking by don't stir the web
+    pushStart: 0.38, pushFull: 0.5,   // metres from shoulder to hand (forward): push starts, push is a full grab
+  },
+};
+const MAX_HANDS = 12;     // hand slots: 6 people × 2 hands with the Kinect (the camera uses 2, the mouse 1)
+
+// Placeholder content until A@W delivers real data; warm palette after the reference.
+// Each item: [name, description, optional image URL]. Without an image a placeholder swatch is drawn.
+const PARTNER = 'Partner TBC';
+// Les Couleurs Le Corbusier as offered by JUNG (hex values estimated from photos; replace with official values)
+const LC = {
+  noirIvoire:          '#23232b', // 4320E noir d'ivoire
+  blancIvoire:         '#ece6d3', // 4320B blanc ivoire
+  rougeVermillon31:    '#a8172a', // 32090 rouge vermillon 31
+  ombreNaturelle31:    '#4a463f', // 32140 ombre naturelle 31
+  ombreNaturelleClaire:'#a39c94', // 32142 ombre naturelle claire
+  rougeVermillon59:    '#b71c25', // 4320A rouge vermillon 59
+  vertOliveVif:        '#8f8f1a', // 4320F vert olive vif
+  terreOmbreBrulee59:  '#2e2826', // 4320J terre d'ombre brûlée 59
+  bleuOutremer59:      '#1f3fbf', // 4320K bleu outremer 59
+  orangeVif:           '#c4391c', // 4320S orange vif
+  bleuOutremerFonce:   '#1c2556', // 4320T bleu outremer foncé
+  bleuCeruleen31:      '#1f6a8e', // 32030 bleu céruléen 31
+};
+const CATEGORIES = [
+  { name: 'Stone & Ceramics', colors: { light: LC.ombreNaturelle31, dark: LC.ombreNaturelleClaire }, items: [
+    ['Natural stone', 'Quarried blocks cut into slabs for floors, facades and worktops. Every piece has its own veining.'],
+    ['Terrazzo', 'Marble and glass chips set in a cement or resin binder, ground smooth into a speckled surface.'],
+    ['Porcelain tile', 'Dense fired ceramic that barely absorbs water, from thin wall tiles to large outdoor slabs.'],
+    ['Clay brick', 'Fired clay units: a traditional facade material, now often reclaimed and reused.'],
+    ['Zellige', 'Hand-cut glazed terracotta tiles whose uneven surfaces play with the light.'] ] },
+  { name: 'Wood', colors: { light: LC.orangeVif, dark: LC.orangeVif }, items: [
+    ['Oak parquet', 'Solid or engineered oak strips laid in patterns such as herringbone or chevron.'],
+    ['CLT panels', 'Cross-laminated timber: glued layers of boards that form load-bearing walls and floors.'],
+    ['Cork', 'Bark harvested without felling the tree. Warm, acoustic and naturally fire-resistant.'],
+    ['Bamboo', 'A fast-growing grass pressed into boards and beams, harder than many hardwoods.'],
+    ['Acoustic slats', 'Timber slats on a felt backing that absorb sound and add rhythm to a wall.'] ] },
+  { name: 'Metal', colors: { light: LC.bleuOutremerFonce, dark: LC.bleuCeruleen31 }, items: [
+    ['Corten steel', 'Weathering steel that forms a stable rust layer and protects itself without paint.'],
+    ['Perforated aluminium', 'Lightweight sheets punched with patterns for sun screening, ventilation and filtered views.'],
+    ['Brushed brass', 'A copper-zinc alloy with a satin finish that develops a warm patina over time.'],
+    ['Zinc cladding', 'Durable roofing and facade sheet that weathers to a soft blue-grey.'] ] },
+  { name: 'Glass & Light', colors: { light: LC.bleuCeruleen31, dark: LC.blancIvoire }, items: [
+    ['Smart glass', 'Glazing that switches from clear to opaque at the press of a button.'],
+    ['Glass block', 'Hollow glass units that let light through while keeping privacy.'],
+    ['Linear lighting', 'Continuous LED profiles built into ceilings, walls and furniture.'],
+    ['Daylight systems', 'Light shelves, tubes and louvres that bring daylight deeper into a building.'] ] },
+  { name: 'Textile & Acoustics', colors: { light: LC.rougeVermillon31, dark: LC.rougeVermillon31 }, items: [
+    ['Wool felt', 'Compressed wool fibres: soft, sound-absorbing and naturally flame-retardant.'],
+    ['Acoustic baffles', 'Suspended panels that tame reverberation in open offices and halls.'],
+    ['Woven facade mesh', 'Stainless steel or fibre mesh that gives a facade the depth of a textile.'],
+    ['Recycled PET textile', 'Fabrics and panels made from recycled plastic bottles.'] ] },
+  { name: 'Bio-based', colors: { light: LC.vertOliveVif, dark: LC.vertOliveVif }, items: [
+    ['Mycelium panels', 'Grown from fungal roots and agricultural waste. Light, insulating and compostable.'],
+    ['Hempcrete', 'Hemp shiv mixed with lime: a breathable wall material that stores carbon.'],
+    ['Rammed earth', 'Layers of compacted soil forming massive, thermally stable walls.'],
+    ['Seaweed insulation', 'Dried seaweed used as insulation, naturally resistant to rot and fire.'],
+    ['Straw panels', 'Compressed straw boards for walls and partitions, a by-product of grain farming.'] ] },
+  { name: 'Surfaces & Tech', colors: { light: LC.bleuOutremer59, dark: LC.bleuOutremer59 }, items: [
+    ['Microcement', 'A thin, seamless cement coating for floors, walls and even furniture.'],
+    ['Lime plaster', 'Breathable traditional plaster with a soft, matt, slightly cloudy finish.'],
+    ['Solid surface', 'A non-porous acrylic material shaped into seamless counters and sinks.'],
+    ['Recycled composites', 'Panels pressed from recycled plastics, textiles or paper, each with its own pattern.'],
+    ['Kinetic facade', 'Facade elements that move with the sun, the wind or data.'],
+    ['3D-printed concrete', 'Walls printed layer by layer, making curves possible without formwork.'] ] },
+];
+
+// ─── Helpers ────────────────────────────────────────────────────────────────
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+const rand = mulberry32(CFG.seed);
+const gauss = () => Math.sqrt(-2 * Math.log(rand() + 1e-9)) * Math.cos(2 * Math.PI * rand());
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+// ─── Renderer + camera ──────────────────────────────────────────────────────
+const canvas = document.getElementById('gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.setClearColor(0x000000, 0);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 100);
+camera.position.z = 10;
+const HH = Math.tan(THREE.MathUtils.degToRad(20)) * 10;   // visible half-height at z = 0
+let HW = HH * camera.aspect;
+
+// ─── The web: materials as clouds, links as filaments ───────────────────────
+const nodes = [];
+CATEGORIES.forEach((c, ci) => {
+  c.color = c.colors[CFG.theme];
+  c.col = new THREE.Color(c.color);
+  const cx = (-0.78 + 1.56 * (ci + 0.5) / CATEGORIES.length) * HW;
+  const cy = (rand() - 0.5) * HH * 0.45;
+  for (const [name, desc, image] of c.items) {
+    nodes.push({
+      name, desc, image, cat: ci, mem: 0, heat: 0, opens: 0,
+      pos: new THREE.Vector3(cx + gauss() * HW * 0.08, cy + gauss() * HH * 0.16, gauss() * 0.8),
+      sigma: 0.35 + rand() * 0.35,
+    });
+  }
+});
+const links = [];
+nodes.forEach((n, i) => {
+  nodes.map((m, j) => [j, n.pos.distanceTo(m.pos)]).filter(([j]) => j !== i)
+    .sort((a, b) => a[1] - b[1]).slice(0, 2)
+    .forEach(([j]) => { if (!links.some(l => l[0] === j && l[1] === i)) links.push([i, j]); });
+});
+
+// ─── GPU simulation ─────────────────────────────────────────────────────────
+const SIZE = CFG.size, COUNT = SIZE * SIZE;
+const gpu = new GPUComputationRenderer(SIZE, SIZE, renderer);
+const pos0 = gpu.createTexture(), vel0 = gpu.createTexture();
+const homeData = new Float32Array(COUNT * 4);
+for (let i = 0; i < COUNT; i++) {
+  let x, y, z, mi;
+  if (rand() > CFG.filamentShare) {
+    mi = rand() * nodes.length | 0;
+    const n = nodes[mi];
+    x = n.pos.x + gauss() * n.sigma * 1.3; y = n.pos.y + gauss() * n.sigma; z = n.pos.z + gauss() * n.sigma;
+  } else {
+    const [a, b] = links[rand() * links.length | 0], t = rand();
+    const A = nodes[a].pos, B = nodes[b].pos;
+    mi = t < 0.5 ? a : b;
+    x = A.x + (B.x - A.x) * t + gauss() * 0.09;
+    y = A.y + (B.y - A.y) * t + gauss() * 0.09;
+    z = A.z + (B.z - A.z) * t + gauss() * 0.09;
+  }
+  homeData.set([x, y, z, mi], i * 4);
+  pos0.image.data.set([x, y, z, rand()], i * 4);          // w = per-particle seed
+  vel0.image.data.set([0, 0, 0, 0], i * 4);               // w = attachment to a hand
+}
+const homeTex = new THREE.DataTexture(homeData, SIZE, SIZE, THREE.RGBAFormat, THREE.FloatType);
+homeTex.needsUpdate = true;
+
+const NOISE = /* glsl */`
+vec3 mod289(vec3 x){return x-floor(x*(1.0/289.0))*289.0;}
+vec4 mod289(vec4 x){return x-floor(x*(1.0/289.0))*289.0;}
+vec4 permute(vec4 x){return mod289(((x*34.0)+1.0)*x);}
+vec4 taylorInvSqrt(vec4 r){return 1.79284291400159-0.85373472095314*r;}
+float snoise(vec3 v){
+  const vec2 C=vec2(1.0/6.0,1.0/3.0); const vec4 D=vec4(0.0,0.5,1.0,2.0);
+  vec3 i=floor(v+dot(v,C.yyy)); vec3 x0=v-i+dot(i,C.xxx);
+  vec3 g=step(x0.yzx,x0.xyz); vec3 l=1.0-g; vec3 i1=min(g.xyz,l.zxy); vec3 i2=max(g.xyz,l.zxy);
+  vec3 x1=x0-i1+C.xxx; vec3 x2=x0-i2+C.yyy; vec3 x3=x0-D.yyy;
+  i=mod289(i);
+  vec4 p=permute(permute(permute(i.z+vec4(0.0,i1.z,i2.z,1.0))+i.y+vec4(0.0,i1.y,i2.y,1.0))+i.x+vec4(0.0,i1.x,i2.x,1.0));
+  float n_=0.142857142857; vec3 ns=n_*D.wyz-D.xzx;
+  vec4 j=p-49.0*floor(p*ns.z*ns.z); vec4 x_=floor(j*ns.z); vec4 y_=floor(j-7.0*x_);
+  vec4 x=x_*ns.x+ns.yyyy; vec4 y=y_*ns.x+ns.yyyy; vec4 h=1.0-abs(x)-abs(y);
+  vec4 b0=vec4(x.xy,y.xy); vec4 b1=vec4(x.zw,y.zw);
+  vec4 s0=floor(b0)*2.0+1.0; vec4 s1=floor(b1)*2.0+1.0; vec4 sh=-step(h,vec4(0.0));
+  vec4 a0=b0.xzyw+s0.xzyw*sh.xxyy; vec4 a1=b1.xzyw+s1.xzyw*sh.zzww;
+  vec3 p0=vec3(a0.xy,h.x); vec3 p1=vec3(a0.zw,h.y); vec3 p2=vec3(a1.xy,h.z); vec3 p3=vec3(a1.zw,h.w);
+  vec4 norm=taylorInvSqrt(vec4(dot(p0,p0),dot(p1,p1),dot(p2,p2),dot(p3,p3)));
+  p0*=norm.x; p1*=norm.y; p2*=norm.z; p3*=norm.w;
+  vec4 m=max(0.6-vec4(dot(x0,x0),dot(x1,x1),dot(x2,x2),dot(x3,x3)),0.0); m=m*m;
+  return 42.0*dot(m*m,vec4(dot(p0,x0),dot(p1,x1),dot(p2,x2),dot(p3,x3)));
+}
+vec3 snoise3(vec3 x){ return vec3(snoise(x), snoise(x+vec3(-19.1,33.4,47.2)), snoise(x+vec3(74.2,-124.5,99.4))); }
+vec3 curl(vec3 p){
+  const float e=0.1; vec3 dx=vec3(e,0.0,0.0), dy=vec3(0.0,e,0.0), dz=vec3(0.0,0.0,e);
+  vec3 x0=snoise3(p-dx), x1=snoise3(p+dx), y0=snoise3(p-dy), y1=snoise3(p+dy), z0=snoise3(p-dz), z1=snoise3(p+dz);
+  return vec3((y1.z-y0.z)-(z1.y-z0.y), (z1.x-z0.x)-(x1.z-x0.z), (x1.y-x0.y)-(y1.x-y0.x)) / (2.0*e);
+}
+vec3 hash3(float n){ return fract(sin(vec3(n*127.1, n*311.7, n*74.7))*43758.5453); }
+`;
+
+const velShader = /* glsl */`
+uniform float uTime, uDt;
+uniform sampler2D tHome;
+uniform vec4 uHand[${MAX_HANDS}];       // xyz = position, w = active
+uniform vec3 uHandVel[${MAX_HANDS}];
+uniform float uPinch[${MAX_HANDS}];
+uniform float uFold, uFoldScale, uFoldSpeed, uNoiseScale, uNoiseSpeed, uFlow, uHomeK, uDrag, uMaxSpeed;
+uniform float uRadius, uGrab, uRelease, uFollowK, uStir, uOrbitOpen, uOrbitPinch;
+${NOISE}
+void main(){
+  vec2 uv = gl_FragCoord.xy / resolution.xy;
+  vec4 P = texture2D(texturePosition, uv), V = texture2D(textureVelocity, uv), H = texture2D(tHome, uv);
+  vec3 p = P.xyz, v = V.xyz;
+  float seed = P.w, attach = V.w;
+
+  // rest shape: the web displaced by slow, coherent noise → folding sheets
+  vec3 ft = vec3(uTime * uFoldSpeed, 0.0, uTime * uFoldSpeed * 0.7);
+  vec3 rest = H.xyz + snoise3(H.xyz * uFoldScale + ft) * uFold
+                    + snoise3(H.xyz * uFoldScale * 2.3 + 11.0 + ft * 1.6) * uFold * 0.35;
+  vec3 f = curl(p * uNoiseScale + vec3(0.0, 0.0, uTime * uNoiseSpeed)) * uFlow;
+  f += (rest - p) * uHomeK * (1.0 - attach);
+
+  // hands stir the fluid and pick up particles
+  float inf = 0.0, best = 1e9; vec3 hand = vec3(0.0); float pinch = 0.0;
+  for (int i = 0; i < ${MAX_HANDS}; i++) {
+    if (uHand[i].w < 0.5) continue;
+    float d = length(uHand[i].xyz - p);
+    float k = 1.0 - smoothstep(0.0, uRadius, d);
+    f += uHandVel[i] * k * uStir;
+    inf = max(inf, k);
+    if (d < best) { best = d; hand = uHand[i].xyz; pinch = uPinch[i]; }
+  }
+  attach = clamp(attach + (inf * uGrab - uRelease) * uDt, 0.0, 1.0);
+
+  // attached particles swirl around the nearest hand (two hands close together = merged swarm)
+  if (best < 1e8 && attach > 0.0) {
+    vec3 r = hash3(seed * 1000.0) * 2.0 - 1.0;
+    float ang = uTime * (0.5 + fract(seed * 13.7) * 1.3) * (fract(seed * 7.3) > 0.5 ? 1.0 : -1.0);
+    float c = cos(ang), s = sin(ang);
+    r.xy = mat2(c, -s, s, c) * r.xy;
+    float rad = mix(uOrbitOpen, uOrbitPinch, pinch) * (0.3 + 0.7 * fract(seed * 31.1));
+    f += (hand + normalize(r + 1e-4) * rad - p) * uFollowK * attach;
+  }
+
+  v += f * uDt;
+  v *= exp(-uDrag * (1.0 + attach) * uDt);
+  float sp = length(v);
+  if (sp > uMaxSpeed) v *= uMaxSpeed / sp;
+  gl_FragColor = vec4(v, attach);
+}`;
+
+const posShader = /* glsl */`
+uniform float uDt;
+void main(){
+  vec2 uv = gl_FragCoord.xy / resolution.xy;
+  vec4 P = texture2D(texturePosition, uv), V = texture2D(textureVelocity, uv);
+  gl_FragColor = vec4(P.xyz + V.xyz * uDt, P.w);
+}`;
+
+const velVar = gpu.addVariable('textureVelocity', velShader, vel0);
+const posVar = gpu.addVariable('texturePosition', posShader, pos0);
+gpu.setVariableDependencies(velVar, [posVar, velVar]);
+gpu.setVariableDependencies(posVar, [posVar, velVar]);
+const vu = velVar.material.uniforms;
+Object.assign(vu, {
+  uTime: { value: 0 }, uDt: { value: 0.016 }, tHome: { value: homeTex },
+  uHand: { value: Array.from({ length: MAX_HANDS }, () => new THREE.Vector4()) },
+  uHandVel: { value: Array.from({ length: MAX_HANDS }, () => new THREE.Vector3()) },
+  uPinch: { value: new Array(MAX_HANDS).fill(0) },
+  uFold: { value: CFG.fold }, uFoldScale: { value: CFG.foldScale }, uFoldSpeed: { value: CFG.foldSpeed },
+  uNoiseScale: { value: CFG.noiseScale }, uNoiseSpeed: { value: CFG.noiseSpeed }, uFlow: { value: CFG.flow },
+  uHomeK: { value: CFG.homeK }, uDrag: { value: CFG.drag }, uMaxSpeed: { value: CFG.maxSpeed },
+  uRadius: { value: CFG.handRadius }, uGrab: { value: CFG.grab }, uRelease: { value: CFG.release },
+  uFollowK: { value: CFG.followK }, uStir: { value: CFG.stir },
+  uOrbitOpen: { value: CFG.orbitOpen }, uOrbitPinch: { value: CFG.orbitPinch },
+});
+Object.assign(posVar.material.uniforms, { uDt: { value: 0.016 } });
+window.dataWeb = { CFG, uniforms: vu };   // live tuning from the console, e.g. dataWeb.uniforms.uFlow.value = 1
+const gpuErr = gpu.init();
+if (gpuErr) document.getElementById('msg').textContent = 'GPU simulation failed: ' + gpuErr;
+
+// ─── Particle rendering ─────────────────────────────────────────────────────
+const geo = new THREE.BufferGeometry();
+const refs = new Float32Array(COUNT * 2), rnds = new Float32Array(COUNT);
+for (let i = 0; i < COUNT; i++) {
+  refs[i * 2] = (i % SIZE + 0.5) / SIZE;
+  refs[i * 2 + 1] = (Math.floor(i / SIZE) + 0.5) / SIZE;
+  rnds[i] = rand();
+}
+geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(COUNT * 3), 3));
+geo.setAttribute('ref', new THREE.BufferAttribute(refs, 2));
+geo.setAttribute('rnd', new THREE.BufferAttribute(rnds, 1));
+
+const N = nodes.length;
+const pointsMat = new THREE.ShaderMaterial({
+  transparent: true, depthWrite: false, depthTest: false,
+  uniforms: {
+    tPos: { value: null }, tVel: { value: null }, tHome: { value: homeTex },
+    uSize: { value: CFG.pointSize }, uPR: { value: renderer.getPixelRatio() },
+    uMatColor: { value: nodes.map(n => CATEGORIES[n.cat].col) },
+    uMem: { value: nodes.map(() => 0) },
+    uShadow: { value: new THREE.Color(LC.noirIvoire) },
+    uLight: { value: new THREE.Color('#f7f2e4') },
+    uShadowMix: { value: 0.3 }, uBoost: { value: 1.15 },
+  },
+  vertexShader: /* glsl */`
+    uniform sampler2D tPos, tVel, tHome;
+    uniform float uSize, uPR;
+    uniform vec3 uMatColor[${N}];
+    uniform vec3 uShadow, uLight;
+    uniform float uShadowMix, uBoost;
+    uniform float uMem[${N}];
+    attribute vec2 ref;
+    attribute float rnd;
+    varying vec3 vColor;
+    varying float vAlpha;
+    void main(){
+      vec4 P = texture2D(tPos, ref), V = texture2D(tVel, ref), H = texture2D(tHome, ref);
+      int mi = int(H.w + 0.5);
+      float mem = uMem[mi];
+      vec3 base = uMatColor[mi];
+      // fake volumetric light: particles flowing toward the light are lighter, others darker
+      vec3 dir = V.xyz / (length(V.xyz) + 1e-4);
+      float t = clamp(0.35 + 0.6 * rnd + 0.35 * dot(dir, normalize(vec3(-0.4, 0.7, 0.55))), 0.0, 1.0);
+      vec3 col = mix(mix(base, uShadow, uShadowMix), base * uBoost, t);  // shadows towards the background
+      col = mix(col, uLight, clamp(length(V.xyz) * 0.06, 0.0, 0.3) + V.w * 0.1);   // highlights: blanc ivoire
+      col = mix(col, base * 1.25, mem * 0.5);                    // remembered materials glow
+      vec4 mv = modelViewMatrix * vec4(P.xyz, 1.0);
+      gl_Position = projectionMatrix * mv;
+      gl_PointSize = uSize * uPR * (0.45 + rnd) * (1.0 + mem * 0.7) * (10.0 / -mv.z);
+      float fog = smoothstep(9.0, 13.0, -mv.z);                  // far particles fade into the room
+      vAlpha = mix(0.9, 0.25, fog);
+      vColor = col;
+    }`,
+  fragmentShader: /* glsl */`
+    varying vec3 vColor;
+    varying float vAlpha;
+    void main(){
+      float d = length(gl_PointCoord - 0.5);
+      if (d > 0.5) discard;
+      gl_FragColor = vec4(vColor, smoothstep(0.5, 0.15, d) * vAlpha);
+      #include <colorspace_fragment>
+    }`,
+});
+const points = new THREE.Points(geo, pointsMat);
+points.frustumCulled = false;
+scene.add(points);
+
+// ─── Hands: tracked by MediaPipe, or the mouse as a fallback ────────────────
+const hands = Array.from({ length: MAX_HANDS }, () => ({
+  active: false, pos: new THREE.Vector3(), target: new THREE.Vector3(), vel: new THREE.Vector3(),
+  pinch: 0, pinchT: 0, seen: 0, landmarks: null, kinect: false, kState: 'open',
+}));
+const kinect = createKinect(params);
+const mouse = { x: 0, y: 0, inside: false, down: false };
+const hint = document.getElementById('hint');
+canvas.addEventListener('pointermove', e => {
+  mouse.x = e.clientX; mouse.y = e.clientY; mouse.inside = true; hint.style.opacity = 0;
+});
+canvas.addEventListener('pointerleave', () => { mouse.inside = false; mouse.down = false; });
+canvas.addEventListener('pointerdown', () => { mouse.down = true; });
+window.addEventListener('pointerup', () => { mouse.down = false; });
+
+const video = document.getElementById('video');
+const preview = document.getElementById('preview'), pctx = preview.getContext('2d');
+const MP = new URL('./vendor/mediapipe', location.href).href;
+const MODEL = new URL('./vendor/models/hand_landmarker.task', location.href).href;
+const track = { on: false, starting: false, stream: null, landmarker: null, lastVT: -1, found: 0 };
+
+async function toggleTracking() {
+  if (track.starting) return;
+  if (track.on) {
+    track.stream.getTracks().forEach(t => t.stop());
+    track.on = false; camBtn.textContent = 'Start hand tracking';
+    hands.forEach(h => { h.active = false; h.landmarks = null; });
+    return;
+  }
+  track.starting = true;
+  setMsg('Starting camera and loading the hand model…');
+  try {
+    const [stream, landmarker] = await Promise.all([
+      navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 } }, audio: false }),
+      track.landmarker || (async () => {
+        const vision = await import(`${MP}/vision_bundle.mjs`);
+        const fileset = await vision.FilesetResolver.forVisionTasks(`${MP}/wasm`);
+        return vision.HandLandmarker.createFromOptions(fileset, {
+          baseOptions: { modelAssetPath: MODEL, delegate: 'GPU' },
+          runningMode: 'VIDEO', numHands: 2,
+        });
+      })(),
+    ]);
+    track.landmarker = landmarker; track.stream = stream;
+    video.srcObject = stream;
+    await video.play();
+    track.on = true; camBtn.textContent = 'Stop hand tracking';
+    setMsg('Hold a hand up to the camera.');
+    setTimeout(() => setMsg(''), 4000);
+  } catch (err) {
+    setMsg(`Hand tracking unavailable (${err.name || 'error'}: ${err.message}). ` +
+      'Open the page via a local server and allow the camera.');
+  }
+  track.starting = false;
+}
+
+// landmark 0 = wrist, 4 = thumb tip, 8 = index tip, 5/9/13/17 = knuckles
+function handFromLandmarks(lm) {
+  const palm = [0, 5, 9, 13, 17].reduce((a, i) => ({ x: a.x + lm[i].x / 5, y: a.y + lm[i].y / 5 }), { x: 0, y: 0 });
+  const dist = (a, b) => Math.hypot(lm[a].x - lm[b].x, lm[a].y - lm[b].y);
+  const size = dist(0, 9);
+  const nx = CFG.mirror ? 1 - palm.x : palm.x;
+  return {
+    pos: new THREE.Vector3(
+      (nx - 0.5) * 2 * HW * CFG.handReach,
+      (0.5 - palm.y) * 2 * HH * CFG.handReach,
+      clamp((size - 0.17) * 14, -2, 2)),       // closer to the camera = deeper into the cloud
+    pinch: 1 - clamp((dist(4, 8) / size - 0.25) / 0.55, 0, 1),
+  };
+}
+
+// Kinect: person in body slot b drives hand slots 2b (left hand) and 2b+1 (right hand)
+function kinectToWorld(b, hand, shoulder, reach) {
+  const k = CFG.kinect, top = b.joints[J.SpineShoulder][1];
+  // the Kinect's x grows to its left = the visitor's right, so unmirrored it matches the screen
+  const nx = k.mapping === 'personal' ? (hand[0] - shoulder[0]) / k.reachW : hand[0] / (k.wallWidth / 2);
+  const ny = (hand[1] - (top - 0.15)) / k.reachH;   // relative to the person's own shoulders: tall and short alike
+  return new THREE.Vector3(
+    clamp((CFG.mirror ? 1 : -1) * nx, -1.1, 1.1) * HW,
+    clamp(ny, -1.1, 1.1) * HH,
+    clamp((reach - 0.25) * 6, -2, 2));                // reaching toward the screen = deeper into the cloud
+}
+
+function kinectHands(now, used) {
+  track.kinectPeople = 0;
+  if (!CFG.kinect.use || !kinect.fresh(now)) return 0;
+  let n = 0;
+  for (const b of kinect.bodies) {
+    track.kinectPeople++;
+    for (const side of [0, 1]) {
+      const slot = b.slot * 2 + side;
+      if (slot >= MAX_HANDS) continue;
+      const hand = b.joints[side ? J.HandRight : J.HandLeft], shoulder = b.joints[side ? J.ShoulderRight : J.ShoulderLeft];
+      if (!hand || hand[3] === 0) continue;                                              // not tracked
+      if (CFG.kinect.raise && hand[1] < b.joints[J.SpineBase][1] + 0.12) continue;      // hanging down
+      const reach = shoulder[2] - hand[2];
+      const pos = kinectToWorld(b, hand, shoulder, reach);
+      const h = hands[slot];
+      if (!h.active) { h.pos.copy(pos); h.vel.set(0, 0, 0); h.kState = 'open'; }
+      const state = side ? b.handRight : b.handLeft;
+      if (state === 'open' || state === 'closed' || state === 'lasso') h.kState = state;   // 'unknown' keeps the last state
+      const fist = h.kState === 'closed' || h.kState === 'lasso' ? 1 : 0;
+      const push = clamp((reach - CFG.kinect.pushStart) / (CFG.kinect.pushFull - CFG.kinect.pushStart), 0, 1);
+      h.pinchT = CFG.kinect.grab === 'fist' ? fist : CFG.kinect.grab === 'push' ? push : Math.max(fist, push);
+      h.active = true; h.target.copy(pos); h.seen = now; h.landmarks = null; h.kinect = true;
+      used[slot] = true;
+      n++;
+    }
+  }
+  return n;
+}
+
+function updateHands(dt, now) {
+  let detected = [];
+  const used = new Array(MAX_HANDS).fill(false);
+  track.kinectFound = kinectHands(now, used);
+  if (track.on && video.readyState >= 2 && video.currentTime !== track.lastVT) {
+    track.lastVT = video.currentTime;
+    const res = track.landmarker.detectForVideo(video, now);
+    detected = (res.landmarks || []).map(lm => ({ ...handFromLandmarks(lm), lm }));
+    // match detections to hand slots by distance so swarms don't jump between hands (Kinect slots stay theirs)
+    for (const d of detected) {
+      let bi = -1, bd = Infinity;
+      hands.forEach((h, i) => {
+        if (used[i]) return;
+        const dd = h.active && !h.kinect ? h.target.distanceTo(d.pos) : 1e3 + i;
+        if (dd < bd) { bd = dd; bi = i; }
+      });
+      if (bi < 0) break;
+      used[bi] = true;
+      const h = hands[bi];
+      if (!h.active) { h.pos.copy(d.pos); h.vel.set(0, 0, 0); }
+      h.active = true; h.target.copy(d.pos); h.pinchT = d.pinch; h.seen = now; h.landmarks = d.lm; h.kinect = false;
+    }
+  }
+  track.found = hands.filter(h => h.active && now - h.seen < 300).length;
+  for (const h of hands) if (h.active && now - h.seen > 300 && h.seen > 0) { h.active = false; h.landmarks = null; h.kinect = false; }
+
+  // the mouse is a hand whenever no real hand is visible
+  if (!track.found) {
+    const h = hands[0];
+    if (mouse.inside) {
+      const t = new THREE.Vector3((mouse.x / innerWidth - 0.5) * 2 * HW, (0.5 - mouse.y / innerHeight) * 2 * HH, 0);
+      if (!h.active) { h.pos.copy(t); h.vel.set(0, 0, 0); }
+      h.active = true; h.seen = 0; h.target.copy(t); h.pinchT = mouse.down ? 1 : 0;
+    } else if (h.seen === 0) h.active = false;
+  }
+
+  hands.forEach((h, i) => {
+    const prev = h.pos.clone();
+    h.pos.lerp(h.target, 1 - Math.pow(1 - CFG.handSmooth, dt * 60));
+    h.pinch += (h.pinchT - h.pinch) * Math.min(1, dt * 10);
+    const v = h.pos.clone().sub(prev).divideScalar(Math.max(dt, 1e-3)).clampLength(0, 12);
+    h.vel.lerp(v, 0.3);
+    vu.uHand.value[i].set(h.pos.x, h.pos.y, h.pos.z, h.active ? 1 : 0);
+    vu.uHandVel.value[i].copy(h.active ? h.vel : new THREE.Vector3());
+    vu.uPinch.value[i] = h.pinch;
+  });
+}
+
+// ─── Collective memory: materials near a hand light up and are remembered ───
+function updateMemory(dt) {
+  for (const n of nodes) {
+    let near = false;
+    for (const h of hands) if (h.active && Math.hypot(h.pos.x - n.pos.x, h.pos.y - n.pos.y) < CFG.handRadius * 0.8) near = true;
+    n.heat = clamp(n.heat + (near ? 2 : -0.7) * dt, 0, 1);
+    n.mem = Math.min(1, n.mem + n.heat * CFG.memoryRate * dt);
+  }
+  pointsMat.uniforms.uMem.value = nodes.map(n => n.mem);
+}
+
+// ─── Material cards: pinch near a material to open it ───────────────────────
+const swatchCache = new Map();
+// Placeholder image per category until A@W supplies real photos
+function swatch(n) {
+  if (swatchCache.has(n)) return swatchCache.get(n);
+  const W = 560, H = 340, cv = document.createElement('canvas');
+  cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'), r = mulberry32(nodes.indexOf(n) * 97 + 13);
+  const base = CATEGORIES[n.cat].col;
+  const tone = (l, a = 1) => {
+    const c = base.clone().offsetHSL((r() - 0.5) * 0.04, (r() - 0.5) * 0.2, l);
+    const o = c.getRGB({}, THREE.SRGBColorSpace);   // THREE.Color is linear internally
+    return `rgba(${o.r * 255 | 0},${o.g * 255 | 0},${o.b * 255 | 0},${a})`;
+  };
+  g.fillStyle = tone(0.12); g.fillRect(0, 0, W, H);
+  switch (n.cat) {
+    case 0: {   // stone: speckles and veins
+      for (let i = 0; i < 1400; i++) {
+        const sz = r() < 0.92 ? 1 + r() * 3 : 4 + r() * 10;
+        g.fillStyle = tone((r() - 0.5) * 0.5, 0.35 + r() * 0.5);
+        g.beginPath(); g.ellipse(r() * W, r() * H, sz, sz * (0.6 + r() * 0.4), r() * 3, 0, 7); g.fill();
+      }
+      g.strokeStyle = tone(0.3, 0.35); g.lineWidth = 1.5;
+      for (let k = 0; k < 3; k++) {
+        g.beginPath(); g.moveTo(0, r() * H);
+        g.bezierCurveTo(W * 0.3, r() * H, W * 0.6, r() * H, W, r() * H); g.stroke();
+      }
+      break;
+    }
+    case 1: {   // wood grain
+      for (let y = -20; y < H + 20; y += 2) {
+        g.strokeStyle = tone((r() - 0.5) * 0.12 - 0.02, 0.5); g.lineWidth = 1 + r() * 1.5;
+        g.beginPath();
+        for (let x = 0; x <= W; x += 20) {
+          const yy = y + Math.sin(x * 0.01 + y * 0.05) * 6 + Math.sin(x * 0.003) * 10;
+          x ? g.lineTo(x, yy) : g.moveTo(x, yy);
+        }
+        g.stroke();
+      }
+      break;
+    }
+    case 2: {   // metal: brushed, sometimes perforated
+      const gr = g.createLinearGradient(0, 0, W, H);
+      gr.addColorStop(0, tone(0.15)); gr.addColorStop(0.5, tone(-0.05)); gr.addColorStop(1, tone(0.1));
+      g.fillStyle = gr; g.fillRect(0, 0, W, H);
+      for (let i = 0; i < 500; i++) {
+        const y = r() * H;
+        g.strokeStyle = tone((r() - 0.5) * 0.2, 0.15);
+        g.beginPath(); g.moveTo(0, y); g.lineTo(W, y + (r() - 0.5) * 4); g.stroke();
+      }
+      if (n.name.includes('Perforated')) {
+        g.fillStyle = 'rgba(30,15,12,.75)';
+        for (let y = 12, row = 0; y < H; y += 22, row++)
+          for (let x = 12 + (row % 2) * 11; x < W; x += 22) { g.beginPath(); g.arc(x, y, 5, 0, 7); g.fill(); }
+      }
+      break;
+    }
+    case 3: {   // glass & light: soft glows and light bands
+      for (let i = 0; i < 14; i++) {
+        const x = r() * W, y = r() * H, rad = 60 + r() * 160;
+        const rg = g.createRadialGradient(x, y, 0, x, y, rad);
+        rg.addColorStop(0, tone(0.3, 0.55)); rg.addColorStop(1, tone(0.3, 0));
+        g.fillStyle = rg; g.fillRect(0, 0, W, H);
+      }
+      g.fillStyle = 'rgba(255,255,255,.35)';
+      for (let i = 0; i < 4; i++) g.fillRect(0, r() * H, W, 2 + r() * 3);
+      break;
+    }
+    case 4: {   // textile weave
+      for (let y = 0; y < H; y += 6) for (let x = 0; x < W; x += 6) {
+        const over = (x / 6 + y / 6) % 2;
+        g.fillStyle = tone(over ? 0.06 : -0.06, 0.9);
+        g.fillRect(x, y, over ? 6 : 5, over ? 5 : 6);
+      }
+      break;
+    }
+    case 5: {   // bio-based fibres
+      for (let i = 0; i < 900; i++) {
+        const x = r() * W, y = r() * H, a = r() * Math.PI, l = 8 + r() * 40;
+        g.strokeStyle = tone((r() - 0.5) * 0.35, 0.4); g.lineWidth = 0.6 + r() * 1.4;
+        g.beginPath(); g.moveTo(x, y);
+        g.quadraticCurveTo(x + Math.cos(a + 1) * l * 0.5, y + Math.sin(a + 1) * l * 0.5, x + Math.cos(a) * l, y + Math.sin(a) * l);
+        g.stroke();
+      }
+      break;
+    }
+    default: {  // smooth surfaces: cloudy
+      for (let i = 0; i < 220; i++) {
+        const x = r() * W, y = r() * H, rad = 20 + r() * 90, l = (r() - 0.5) * 0.16;
+        const rg = g.createRadialGradient(x, y, 0, x, y, rad);
+        rg.addColorStop(0, tone(l, 0.25)); rg.addColorStop(1, tone(l, 0));
+        g.fillStyle = rg; g.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+      }
+    }
+  }
+  const url = cv.toDataURL('image/jpeg', 0.85);
+  swatchCache.set(n, url);
+  return url;
+}
+
+// one card per hand, so two people (or two hands) can open materials side by side
+const cards = hands.map(() => {
+  const el = document.createElement('div');
+  el.className = 'card';
+  el.innerHTML = '<img alt=""><div class="body"><div class="cat"></div><h2></h2><p></p>' +
+    '<div class="meta"><span class="partner"></span><span class="opens"></span></div></div>';
+  document.body.appendChild(el);
+  return el;
+});
+hands.forEach(h => Object.assign(h, { open: false, node: null, cardX: 0, cardY: 0, anchorX: 0, anchorY: 0 }));
+
+function openCard(i, n) {
+  const el = cards[i], c = CATEGORIES[n.cat];
+  el.querySelector('img').src = n.image || swatch(n);
+  el.querySelector('.cat').textContent = c.name;
+  el.querySelector('.cat').style.color = c.color;
+  el.querySelector('h2').textContent = n.name;
+  el.querySelector('p').textContent = n.desc;
+  el.querySelector('.partner').textContent = PARTNER;
+  el.querySelector('.opens').textContent = `opened ${n.opens}×`;
+  el.classList.add('show');
+  chime(n);
+}
+
+function updateCards() {
+  hands.forEach((h, i) => {
+    const el = cards[i];
+    // hysteresis so a half-open pinch doesn't flicker the card
+    const want = h.active && (h.open ? h.pinch > 0.35 : h.pinch > 0.65);
+    if (want && !h.open) {
+      let best = null, bd = CFG.pickDist;
+      for (const n of nodes) {
+        const d = Math.hypot(h.pos.x - n.pos.x, h.pos.y - n.pos.y);
+        if (d < bd) { bd = d; best = n; }
+      }
+      if (best) {
+        h.open = true; h.node = best;
+        best.opens++;
+        best.mem = Math.min(1, best.mem + 0.15);   // opening counts extra for the collective memory
+        const [hx, hy] = toScreen(h.pos);
+        h.cardX = hx; h.cardY = hy;
+        openCard(i, best);
+      }
+    } else if (!want && h.open) {
+      h.open = false; h.node = null;
+      el.classList.remove('show');
+    }
+    if (!h.open) return;
+    // the card floats next to the hand, flipping sides near the right edge
+    const [hx, hy] = toScreen(h.pos), w = 280, ht = el.offsetHeight;
+    const right = hx + 40 + w < innerWidth - 16;
+    const x = right ? hx + 40 : hx - 40 - w;
+    const y = clamp(hy - ht / 2, 16, innerHeight - ht - 16);
+    h.cardX += (x - h.cardX) * 0.25; h.cardY += (y - h.cardY) * 0.25;
+    el.style.transform = `translate(${h.cardX}px, ${h.cardY}px)`;
+    h.anchorX = right ? h.cardX : h.cardX + w;
+    h.anchorY = h.cardY + 85;
+  });
+}
+
+// ─── Sound: calm, spatial ambience that follows the hands ───────────────────
+// Everything is generated live with Web Audio, no sound files.
+// D major pentatonic: each category has its own note, so moving through the web is audible.
+const SCALE = [293.66, 329.63, 369.99, 440.0, 493.88, 587.33, 659.25];
+const PAD = [73.42, 110.0, 146.83, 185.0, 220.0, 329.63];   // open D chord for the drone
+const sound = { ctx: null, on: false, master: null, bus: null, padFilter: null, pads: [], voices: [] };
+
+const makePanner = ctx => new PannerNode(ctx, { panningModel: 'HRTF', distanceModel: 'inverse', refDistance: 1, rolloffFactor: 0.8 });
+function setPos(p, [x, y, z], t, immediate = false) {
+  if (!p.positionX) { p.setPosition(x, y, z); return; }
+  for (const [param, v] of [[p.positionX, x], [p.positionY, y], [p.positionZ, z]]) {
+    if (immediate) param.value = v; else param.setTargetAtTime(v, t, 0.12);
+  }
+}
+// world position → metres around the listener (who faces the screen)
+const toAudio = v => [v.x / HW * 3, v.y / HH * 1.2, -2.2 + v.z * 0.6];
+
+function initSound() {
+  const ctx = new AudioContext();
+  sound.ctx = ctx;
+  const comp = ctx.createDynamicsCompressor();
+  comp.connect(ctx.destination);
+  const master = new GainNode(ctx, { gain: 0 });
+  master.connect(comp);
+
+  // long, soft reverb from a generated impulse response
+  const len = ctx.sampleRate * 6, ir = ctx.createBuffer(2, len, ctx.sampleRate);
+  for (let c = 0; c < 2; c++) {
+    const d = ir.getChannelData(c);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.5);
+  }
+  const bus = ctx.createGain();
+  bus.connect(new GainNode(ctx, { gain: 0.45 })).connect(master);
+  bus.connect(new ConvolverNode(ctx, { buffer: ir })).connect(new GainNode(ctx, { gain: 0.7 })).connect(master);
+  sound.master = master; sound.bus = bus;
+
+  // drone: breathing voices that slowly drift around the room
+  const padFilter = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 650, Q: 0.4 });
+  padFilter.connect(bus);
+  sound.padFilter = padFilter;
+  const filterLfo = new OscillatorNode(ctx, { frequency: 1 / 40 });
+  filterLfo.connect(new GainNode(ctx, { gain: 180 })).connect(padFilter.frequency);
+  filterLfo.start();
+  PAD.forEach((f, i) => {
+    const g = new GainNode(ctx, { gain: 0.05 }), pan = makePanner(ctx);
+    g.connect(pan).connect(padFilter);
+    for (const [type, detune, level] of [['sine', -4, 1], ['triangle', 5, 0.35]]) {
+      const o = new OscillatorNode(ctx, { type, frequency: f, detune });
+      o.connect(new GainNode(ctx, { gain: level })).connect(g);
+      o.start();
+    }
+    const lfo = new OscillatorNode(ctx, { frequency: 1 / (12 + Math.random() * 16) });
+    lfo.connect(new GainNode(ctx, { gain: 0.035 })).connect(g.gain);
+    lfo.start();
+    sound.pads.push({ pan, angle: Math.random() * Math.PI * 2, speed: (0.03 + Math.random() * 0.05) * (i % 2 ? 1 : -1),
+      r: 2 + Math.random() * 2, y: (Math.random() - 0.5) * 1.5 });
+  });
+
+  // soft pink noise for the swarm's "air"
+  const nb = ctx.createBuffer(1, ctx.sampleRate * 4, ctx.sampleRate), nd = nb.getChannelData(0);
+  let b0 = 0, b1 = 0, b2 = 0;
+  for (let i = 0; i < nd.length; i++) {
+    const w = Math.random() * 2 - 1;
+    b0 = 0.99765 * b0 + w * 0.099046; b1 = 0.963 * b1 + w * 0.2965164; b2 = 0.57 * b2 + w * 1.0526913;
+    nd[i] = (b0 + b1 + b2 + w * 0.1848) * 0.12;
+  }
+  // one voice per hand: air that swells when you stir, plus a quiet tone for the nearest material
+  sound.voices = hands.map(() => {
+    const pan = makePanner(ctx);
+    pan.connect(bus);
+    const noise = new AudioBufferSourceNode(ctx, { buffer: nb, loop: true });
+    const bp = new BiquadFilterNode(ctx, { type: 'bandpass', frequency: 500, Q: 0.8 });
+    const air = new GainNode(ctx, { gain: 0 });
+    noise.connect(bp).connect(air).connect(pan);
+    noise.start(0, Math.random() * 3);
+    const tone = new OscillatorNode(ctx, { type: 'sine', frequency: SCALE[0] });
+    const toneGain = new GainNode(ctx, { gain: 0 });
+    tone.connect(toneGain).connect(pan);
+    tone.start();
+    return { pan, bp, air, tone, toneGain };
+  });
+}
+
+async function toggleSound() {
+  if (!sound.ctx) initSound();
+  const ctx = sound.ctx, t = ctx.currentTime;
+  sound.on = !sound.on;
+  sound.master.gain.cancelScheduledValues(t);
+  if (sound.on) { await ctx.resume(); sound.master.gain.setTargetAtTime(CFG.volume, ctx.currentTime, 1.2); }
+  else sound.master.gain.setTargetAtTime(0, t, 0.4);
+  soundBtn.textContent = sound.on ? 'Sound off' : 'Sound on';
+}
+
+function updateSound() {
+  if (!sound.on) return;
+  const t = sound.ctx.currentTime;
+  for (const p of sound.pads) {
+    p.angle += p.speed / 60;
+    setPos(p.pan, [Math.cos(p.angle) * p.r, p.y, Math.sin(p.angle) * p.r], t);
+  }
+  // the more the web remembers, the warmer and more open the drone
+  const avgMem = nodes.reduce((a, n) => a + n.mem, 0) / nodes.length;
+  sound.padFilter.frequency.setTargetAtTime(600 + avgMem * 900, t, 2);
+  hands.forEach((h, i) => {
+    const v = sound.voices[i], speed = h.vel.length();
+    if (h.active) setPos(v.pan, toAudio(h.pos), t);
+    v.air.gain.setTargetAtTime(h.active ? 0.02 + Math.min(0.25, speed * 0.04) : 0, t, 0.25);
+    v.bp.frequency.setTargetAtTime(350 + Math.min(2600, speed * 260), t, 0.2);
+    let best = nodes[0], bd = Infinity;
+    for (const n of nodes) {
+      const d = Math.hypot(h.pos.x - n.pos.x, h.pos.y - n.pos.y);
+      if (d < bd) { bd = d; best = n; }
+    }
+    v.tone.frequency.setTargetAtTime(SCALE[best.cat], t, 0.6);
+    v.toneGain.gain.setTargetAtTime(h.active ? 0.01 + 0.025 * (1 - clamp(bd / 2, 0, 1)) + 0.015 * h.pinch : 0, t, 0.4);
+  });
+}
+
+// soft bell when a material opens, placed where the material is
+function chime(n) {
+  if (!sound.on) return;
+  const ctx = sound.ctx, t = ctx.currentTime, f = SCALE[n.cat] * 2;
+  const pan = makePanner(ctx);
+  setPos(pan, toAudio(n.pos), t, true);
+  pan.connect(sound.bus);
+  [[1, 0.08], [2.01, 0.03], [3.0, 0.012]].forEach(([m, a], k) => {
+    const o = new OscillatorNode(ctx, { frequency: f * m }), g = new GainNode(ctx, { gain: 0 });
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(a, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 3.5 - k);
+    o.connect(g).connect(pan);
+    o.start(t); o.stop(t + 4);
+  });
+}
+
+// ─── Themes: dark (noir d'ivoire) or light (blanc ivoire) ────────────────────
+const THEMES = {
+  // shadow: what particles fade into · light: highlight colour · ink: lines on the overlay
+  // shadowMix: how far shadows sink into the background · boost: brightness of the lit side
+  dark:  { shadow: '#18181e', light: '#f7f2e4', ink: '236,230,211', shadowMix: 0.2, boost: 1.3 },
+  light: { shadow: LC.noirIvoire, light: '#f7f2e4', ink: '35,35,43', shadowMix: 0.35, boost: 1.0 },
+};
+function applyTheme(name) {
+  CFG.theme = name;
+  document.body.dataset.theme = name;
+  for (const c of CATEGORIES) { c.color = c.colors[name]; c.col.set(c.color); }
+  pointsMat.uniforms.uShadow.value.set(THEMES[name].shadow);
+  pointsMat.uniforms.uLight.value.set(THEMES[name].light);
+  pointsMat.uniforms.uShadowMix.value = THEMES[name].shadowMix;
+  pointsMat.uniforms.uBoost.value = THEMES[name].boost;
+  swatchCache.clear();
+  hands.forEach((h, i) => { if (h.open) openCard(i, h.node); });
+}
+
+// ─── Overlay: labels, hand rings, camera preview ────────────────────────────
+const overlay = document.getElementById('overlay'), octx = overlay.getContext('2d');
+let debug = false;
+function toScreen(v) {
+  const p = v.clone().project(camera);
+  return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight];
+}
+function drawOverlay() {
+  octx.clearRect(0, 0, innerWidth, innerHeight);
+  octx.textBaseline = 'alphabetic';
+  // leader line from an opened material to its card
+  for (const h of hands) {
+    if (!h.open) continue;
+    const [x, y] = toScreen(h.node.pos);
+    octx.strokeStyle = `rgba(${THEMES[CFG.theme].ink},.45)`;
+    octx.lineWidth = 1;
+    octx.beginPath(); octx.moveTo(x, y); octx.lineTo(h.anchorX, h.anchorY); octx.stroke();
+    octx.fillStyle = CATEGORIES[h.node.cat].color;
+    octx.beginPath(); octx.arc(x, y, 4, 0, Math.PI * 2); octx.fill();
+  }
+  const pxPerUnit = innerHeight / (2 * HH);
+  for (const h of hands) {
+    if (!h.active) continue;
+    const [x, y] = toScreen(h.pos);
+    octx.strokeStyle = `rgba(${THEMES[CFG.theme].ink},${debug ? 0.5 : 0.18})`;
+    octx.lineWidth = 1;
+    octx.beginPath();
+    octx.arc(x, y, (debug ? CFG.handRadius * pxPerUnit : 10 + (1 - h.pinch) * 8), 0, Math.PI * 2);
+    octx.stroke();
+  }
+
+  const showKinect = debug && CFG.kinect.use && kinect.fresh(performance.now());
+  kinect.setPreview(debug && CFG.kinect.use);   // the bridge only sends its silhouette image while someone looks
+  kpreview.style.display = showKinect ? 'block' : 'none';
+  if (showKinect) drawKinectView();
+  preview.style.display = debug && track.on && !showKinect ? 'block' : 'none';
+  if (debug && track.on && !showKinect) {
+    pctx.save();
+    if (CFG.mirror) { pctx.translate(240, 0); pctx.scale(-1, 1); }
+    pctx.drawImage(video, 0, 0, 240, 180);
+    pctx.fillStyle = '#ff7a3d';
+    for (const h of hands) if (h.landmarks) for (const p of h.landmarks) pctx.fillRect(p.x * 240 - 2, p.y * 180 - 2, 4, 4);
+    pctx.restore();
+  }
+}
+
+// Kinect debug view (D): silhouettes, skeletons, hand states, sound direction, faces and the floor
+const kpreview = document.getElementById('kpreview'), kctx = kpreview.getContext('2d');
+const PERSON = ['#4fc3f7', '#ffb74d', '#81c784', '#f06292', '#ba68c8', '#fff176'];
+const HAND_COLOR = { open: '#5fd36a', closed: '#ec4a3c', lasso: '#4a8cff' };
+let kImage = null;
+function drawKinectView() {
+  const W = kpreview.width, H = kpreview.height, fx = u => (CFG.mirror ? u : 1 - u) * W;
+  kctx.fillStyle = '#101014'; kctx.fillRect(0, 0, W, H);
+  const pv = kinect.preview;
+  if (pv) {   // person index image → colours, scaled up
+    if (!kImage || kImage.width !== pv.w) kImage = new ImageData(pv.w, pv.h);
+    for (let i = 0; i < pv.data.length; i++) {
+      const p = pv.data[i], c = p < 6 ? parseInt(PERSON[p].slice(1), 16) : 0x18181e;
+      const x = i % pv.w, o = (Math.floor(i / pv.w) * pv.w + (CFG.mirror ? x : pv.w - 1 - x)) * 4;
+      kImage.data[o] = (c >> 16) * (p < 6 ? 0.45 : 1); kImage.data[o + 1] = ((c >> 8) & 255) * (p < 6 ? 0.45 : 1);
+      kImage.data[o + 2] = (c & 255) * (p < 6 ? 0.45 : 1); kImage.data[o + 3] = 255;
+    }
+    const tmp = drawKinectView.tmp || (drawKinectView.tmp = document.createElement('canvas'));
+    tmp.width = pv.w; tmp.height = pv.h;
+    tmp.getContext('2d').putImageData(kImage, 0, 0);
+    kctx.imageSmoothingEnabled = false;
+    kctx.drawImage(tmp, 0, 0, W, H);
+  }
+  // sound: a line from the Kinect toward where it hears someone (stronger = more certain)
+  const a = kinect.audio;
+  if (a) {
+    const ang = (CFG.mirror ? -1 : 1) * a.angle;
+    kctx.strokeStyle = `rgba(255,255,255,${0.15 + 0.6 * a.confidence})`; kctx.lineWidth = 1 + 4 * a.confidence;
+    kctx.beginPath(); kctx.moveTo(W / 2, H); kctx.lineTo(W / 2 + Math.sin(ang) * H * 0.5, H - Math.cos(ang) * H * 0.5); kctx.stroke();
+  }
+  kctx.font = '10px ui-monospace, Menlo, monospace';
+  for (const b of kinect.bodies) {
+    const col = PERSON[b.slot % 6], P = j => b.joints[j];
+    kctx.strokeStyle = col; kctx.lineWidth = 2;
+    for (const [x, y] of BONES) {
+      const p = P(x), q = P(y);
+      if (p[4] == null || q[4] == null || !p[3] || !q[3]) continue;
+      kctx.setLineDash(p[3] === 2 && q[3] === 2 ? [] : [3, 3]);
+      kctx.beginPath(); kctx.moveTo(fx(p[4]), p[5] * H); kctx.lineTo(fx(q[4]), q[5] * H); kctx.stroke();
+    }
+    kctx.setLineDash([]);
+    for (const [j, state] of [[J.HandLeft, b.handLeft], [J.HandRight, b.handRight]]) {
+      const p = P(j);
+      if (p[4] == null || !HAND_COLOR[state]) continue;
+      kctx.fillStyle = HAND_COLOR[state] + 'aa';
+      kctx.beginPath(); kctx.arc(fx(p[4]), p[5] * H, 9, 0, Math.PI * 2); kctx.fill();
+    }
+    const head = P(J.Head);
+    if (head[4] != null) {
+      const f = b.face, x = fx(head[4]) - 34, y = Math.max(12, head[5] * H - 26);
+      const talking = a && a.speaker === b.id;
+      kctx.fillStyle = col;
+      kctx.fillText(`${b.slot + 1}  ${head[2].toFixed(1)} m${talking ? '  speaks' : ''}${b.clipped ? '  edge ' + b.clipped : ''}`, x, y);
+      if (f) kctx.fillText(`yaw ${f.yaw.toFixed(0)}°${f.engaged === 'yes' ? ' · looks' : ''}${f.happy === 'yes' ? ' · smiles' : ''}`, x, y + 12);
+    }
+  }
+  kctx.fillStyle = '#c9c3b3';
+  const fl = kinect.floor;
+  kctx.fillText(kinect.sim ? 'SIMULATOR' : `Kinect · ${kinect.fps.toFixed(0)} fps`, 8, H - 21);
+  if (fl) kctx.fillText(`floor: camera ${fl[3].toFixed(2)} m high, tilt ${(Math.atan2(fl[2], fl[1]) * 180 / Math.PI).toFixed(1)}°`, 8, H - 8);
+}
+
+function kinectStatus() {
+  const people = n => `${n} ${n === 1 ? 'person' : 'people'}`, handsN = n => `${n} ${n === 1 ? 'hand' : 'hands'}`;
+  if (!CFG.kinect.use) return 'off (K)';
+  if (kinect.sim) return `simulator · ${people(track.kinectPeople || 0)} · ${handsN(track.kinectFound || 0)}`;
+  if (kinect.error) return 'Kinect runtime missing';
+  if (kinect.fresh(performance.now())) return `${people(track.kinectPeople || 0)} · ${handsN(track.kinectFound || 0)} · ${kinect.fps.toFixed(0)} fps`;
+  if (kinect.status === 'connected') return kinect.available ? 'connected · nobody in view' : 'bridge ok · no Kinect plugged in';
+  if (kinect.status === 'connecting') return 'connecting to the bridge…';
+  if (kinect.status === 'no-bridge') return 'no bridge (Windows only)';
+  return kinect.status;
+}
+
+// ─── UI & Watchdog ──────────────────────────────────────────────────────────
+const statsEl = document.getElementById('stats'), msgEl = document.getElementById('msg');
+const panel = document.getElementById('panel'), camBtn = document.getElementById('camBtn');
+const soundBtn = document.getElementById('soundBtn');
+soundBtn.addEventListener('click', toggleSound);
+function setMsg(s) { msgEl.textContent = s; }
+camBtn.addEventListener('click', toggleTracking);
+
+const STORAGE_KEY = 'aaw_wall_watchdog_state_v1';
+const restartCount = +params.get('restarts') || 0;
+const watchdog = {
+  lastFrameTime: performance.now(),
+  frameCount: 0,
+  firstFrameSent: false,
+  lowFpsSeconds: 0,
+  restarting: false,
+  simulatedFreeze: false,
+  status: restartCount > 0 ? `active (${restartCount}× recovered)` : 'active',
+};
+
+function saveAppState() {
+  try {
+    const state = {
+      ts: Date.now(),
+      theme: CFG.theme,
+      mirror: CFG.mirror,
+      panelHidden: panel.classList.contains('hidden'),
+      debug,
+      trackOn: track.on,
+      kinect: { use: CFG.kinect.use, mapping: CFG.kinect.mapping, grab: CFG.kinect.grab, sim: kinect.sim },
+      nodes: nodes.map(n => ({ mem: +n.mem.toFixed(4), opens: n.opens })),
+    };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  } catch (_) {}
+}
+
+function restoreAppState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const state = JSON.parse(raw);
+    if (state.theme === 'dark' || state.theme === 'light') CFG.theme = state.theme;
+    if (typeof state.mirror === 'boolean') CFG.mirror = state.mirror;
+    if (state.panelHidden) panel.classList.add('hidden');
+    if (typeof state.debug === 'boolean') debug = state.debug;
+    if (state.kinect) {   // the Kinect settings survive a watchdog restart
+      if (typeof state.kinect.use === 'boolean' && params.get('kinect') !== 'off') CFG.kinect.use = state.kinect.use;
+      if (state.kinect.mapping === 'wall' || state.kinect.mapping === 'personal') CFG.kinect.mapping = state.kinect.mapping;
+      if (['both', 'fist', 'push'].includes(state.kinect.grab)) CFG.kinect.grab = state.kinect.grab;
+      if (state.kinect.sim && !kinect.sim && params.get('kinect') !== 'off') kinect.simulate(true);
+    }
+    if (Array.isArray(state.nodes) && state.nodes.length === nodes.length) {
+      state.nodes.forEach((saved, i) => {
+        if (typeof saved.mem === 'number') nodes[i].mem = clamp(saved.mem, 0, 1);
+        if (typeof saved.opens === 'number') nodes[i].opens = saved.opens;
+      });
+      pointsMat.uniforms.uMem.value = nodes.map(n => n.mem);
+    }
+    if (state.trackOn && !track.on) {
+      setTimeout(() => { if (!track.on) toggleTracking(); }, 400);
+    }
+  } catch (_) {}
+}
+
+function triggerWatchdogRecovery(reason) {
+  if (watchdog.restarting) return;
+  watchdog.restarting = true;
+  watchdog.status = `recovering (${reason})…`;
+  saveAppState();
+  if (window.electronWatchdog) {
+    window.electronWatchdog.log('warn', `Triggering recovery: ${reason}`);
+    window.electronWatchdog.requestRestart(reason);
+  } else {
+    const nextUrl = new URL(location.href);
+    nextUrl.searchParams.set('restarts', String(restartCount + 1));
+    nextUrl.searchParams.set('theme', CFG.theme);
+    location.replace(nextUrl.href);
+  }
+}
+
+// 1. WebGL Context Loss & GPU Error listeners
+canvas.addEventListener('webglcontextlost', e => {
+  e.preventDefault();
+  triggerWatchdogRecovery('webgl-context-lost');
+});
+canvas.addEventListener('webglcontextcreationerror', () => {
+  triggerWatchdogRecovery('webgl-context-creation-error');
+});
+if (gpuErr) {
+  setTimeout(() => triggerWatchdogRecovery('gpu-computation-init-error'), 500);
+}
+
+// 2. Global Uncaught Error & Promise Rejection Watchdog
+window.addEventListener('error', e => {
+  if (window.electronWatchdog) {
+    window.electronWatchdog.log('error', `Uncaught error: ${e.message}`);
+  }
+  if (performance.now() - watchdog.lastFrameTime > 1500) {
+    triggerWatchdogRecovery(`runtime-error:${e.message || 'unknown'}`);
+  }
+});
+window.addEventListener('unhandledrejection', e => {
+  if (window.electronWatchdog) {
+    window.electronWatchdog.log('error', `Unhandled rejection: ${String(e.reason)}`);
+  }
+});
+
+// 3. Periodic Watchdog Timer (checks render loop stall, WebGL context, FPS, memory)
+setInterval(() => {
+  if (watchdog.restarting) return;
+  const now = performance.now();
+  const frameAgeMs = now - watchdog.lastFrameTime;
+
+  saveAppState();
+
+  const gl = renderer.getContext();
+  if (!gl || gl.isContextLost()) {
+    triggerWatchdogRecovery('gl-context-lost-check');
+    return;
+  }
+
+  // Render loop stalled for > 3.5 seconds
+  if (frameAgeMs > 3500) {
+    triggerWatchdogRecovery(`render-loop-stalled-${Math.round(frameAgeMs)}ms`);
+    return;
+  }
+
+  // Sustained critically low FPS (< 3 FPS for 8 consecutive seconds)
+  if (fps < 3) {
+    watchdog.lowFpsSeconds += 1;
+    if (watchdog.lowFpsSeconds >= 8) {
+      triggerWatchdogRecovery('sustained-low-fps');
+      return;
+    }
+  } else {
+    watchdog.lowFpsSeconds = 0;
+  }
+
+  // Preventive memory check if JS heap approaches limit
+  if (performance.memory && performance.memory.jsHeapSizeLimit > 0) {
+    const ratio = performance.memory.usedJSHeapSize / performance.memory.jsHeapSizeLimit;
+    if (ratio > 0.88) {
+      triggerWatchdogRecovery('preventive-heap-limit');
+      return;
+    }
+  }
+
+  // Send heartbeat to Electron Main Process Watchdog
+  if (window.electronWatchdog) {
+    window.electronWatchdog.sendHeartbeat({
+      fps: Math.round(fps),
+      frameCount: watchdog.frameCount,
+      theme: CFG.theme,
+      restarts: restartCount,
+    });
+  }
+}, 1000);
+
+// Expose test helper for simulating a Three.js failure
+function simulateThreeJsFailure(mode = 'freeze') {
+  setMsg(`Simulating Three.js ${mode} — Watchdog will auto-recover…`);
+  if (mode === 'context-lost') {
+    const ext = renderer.getContext().getExtension('WEBGL_lose_context');
+    if (ext) ext.loseContext();
+    else triggerWatchdogRecovery('simulated-context-loss');
+  } else {
+    watchdog.simulatedFreeze = true;
+    setTimeout(() => triggerWatchdogRecovery('simulated-render-stall'), 1800);
+  }
+}
+window.dataWeb.watchdog = watchdog;
+window.dataWeb.simulateCrash = simulateThreeJsFailure;
+
+let fps = 60, lastStats = 0;
+function updateStats(now) {
+  if (now - lastStats < 300) return;
+  lastStats = now;
+  const remembered = nodes.filter(n => n.mem > 0.05).length;
+  statsEl.textContent =
+    `fps          ${fps.toFixed(0)}\n` +
+    `particles    ${(COUNT / 1000).toFixed(0)}k · ${nodes.length} materials\n` +
+    `hands        ${track.on ? track.found + ' tracked' : 'camera off'}${!track.found && mouse.inside ? ' · mouse' : ''}\n` +
+    `kinect       ${kinectStatus()}\n` +
+    `             ${CFG.kinect.mapping} · grab ${CFG.kinect.grab}\n` +
+    `remembered   ${remembered} materials\n` +
+    `sound        ${sound.on ? 'on' : 'off'}\n` +
+    `watchdog     ${watchdog.status}`;
+}
+window.addEventListener('keydown', e => {
+  if (e.key === 'W' && e.shiftKey) {
+    simulateThreeJsFailure('freeze');
+    return;
+  }
+  if (e.key.toLowerCase() === 'k' && e.shiftKey) {
+    kinect.simulate(!kinect.sim);
+    if (kinect.sim) CFG.kinect.use = true;
+    setMsg(kinect.sim ? 'Kinect simulator on: simulated people wave, grab and push.' : 'Kinect simulator off.');
+    saveAppState();
+    return;
+  }
+  switch (e.key.toLowerCase()) {
+    case 'c': toggleTracking(); break;
+    case 'k': CFG.kinect.use = !CFG.kinect.use; setMsg(`Kinect ${CFG.kinect.use ? 'on' : 'off'}.`); saveAppState(); break;
+    case 'l':
+      CFG.kinect.mapping = CFG.kinect.mapping === 'wall' ? 'personal' : 'wall';
+      setMsg(CFG.kinect.mapping === 'wall' ? 'Kinect: your hands appear where you stand.' : 'Kinect: each person steers the whole screen.');
+      saveAppState(); break;
+    case 'g': {
+      const modes = ['both', 'fist', 'push'];
+      CFG.kinect.grab = modes[(modes.indexOf(CFG.kinect.grab) + 1) % modes.length];
+      setMsg({ both: 'Kinect: grab with a fist or by pushing toward the screen.', fist: 'Kinect: grab with a fist.', push: 'Kinect: grab by pushing toward the screen.' }[CFG.kinect.grab]);
+      saveAppState(); break;
+    }
+    case 'd': debug = !debug; break;
+    case 'm': CFG.mirror = !CFG.mirror; break;
+    case 'h': panel.classList.toggle('hidden'); saveAppState(); break;
+    case 'r': nodes.forEach(n => { n.mem = 0; n.opens = 0; }); saveAppState(); break;
+    case 's': toggleSound(); break;
+    case 't': applyTheme(CFG.theme === 'dark' ? 'light' : 'dark'); saveAppState(); break;
+  }
+});
+
+function resize() {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  HW = HH * camera.aspect;
+  renderer.setSize(innerWidth, innerHeight, false);
+  const dpr = Math.min(2, devicePixelRatio);
+  overlay.width = innerWidth * dpr; overlay.height = innerHeight * dpr;
+  octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+// ─── Main loop ──────────────────────────────────────────────────────────────
+let last = performance.now(), time = 0;
+function frame(now) {
+  if (watchdog.simulatedFreeze) return;
+  const rawDt = (now - last) / 1000;
+  const dt = Number.isFinite(rawDt) && rawDt > 0 ? Math.min(1 / 30, rawDt) : 0.016;
+  last = now; time += dt;
+  if (!Number.isFinite(time) || time > 1e6) time = 0;
+  fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
+  updateHands(dt, now);
+  updateMemory(dt);
+  vu.uTime.value = time; vu.uDt.value = dt;
+  posVar.material.uniforms.uDt.value = dt;
+  gpu.compute();
+  pointsMat.uniforms.tPos.value = gpu.getCurrentRenderTarget(posVar).texture;
+  pointsMat.uniforms.tVel.value = gpu.getCurrentRenderTarget(velVar).texture;
+  renderer.render(scene, camera);
+  updateCards();
+  updateSound();
+  drawOverlay();
+  updateStats(now);
+
+  watchdog.lastFrameTime = performance.now();
+  watchdog.frameCount += 1;
+  if (!watchdog.firstFrameSent && watchdog.frameCount >= 2) {
+    watchdog.firstFrameSent = true;
+    if (window.electronWatchdog) {
+      window.electronWatchdog.notifyFirstFrame({
+        theme: CFG.theme,
+        particles: COUNT,
+        restarts: restartCount,
+      });
+    }
+  }
+  requestAnimationFrame(frame);
+}
+restoreAppState();
+applyTheme(CFG.theme);
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

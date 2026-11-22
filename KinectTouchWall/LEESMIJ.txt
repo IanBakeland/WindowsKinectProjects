@@ -1,0 +1,57 @@
+KINECT TOUCH WALL (WINDOWS)
+===========================
+Tekenen met je vingers op een muur of tafel, gezien door de Kinect v2. Om te
+testen hoe goed "aanraken" werkt met een dieptecamera. Geen skelet nodig: de
+Kinect kijkt alleen hoe ver je vinger van het oppervlak is.
+
+
+1. BOUWEN EN STARTEN (zoals de KinectExplorer)
+---------------------------------------------
+1. Pak de zip uit (rechtsklik > Eigenschappen > "Blokkering opheffen", daarna
+   "Alles uitpakken").
+2. Dubbelklik build.bat (eenmalig). Daarna start.bat.
+   Het Kinect SDK 2.0 moet geinstalleerd zijn, zoals voor de KinectExplorer.
+
+
+2. OPSTELLEN
+------------
+- Richt de Kinect op de muur of tafel, 0,8 tot 1,5 m ver. Liefst schuin van boven
+  of schuin opzij, zodat je hand je vinger niet verbergt voor de camera.
+- Matte oppervlakken werken het best. Glanzend, spiegelend of heel zwart meet slecht.
+- Na het vastleggen mag de Kinect niet meer bewegen. Beweegt hij toch: opnieuw
+  vastleggen.
+
+
+3. ZO GEBRUIK JE HET
+--------------------
+1. "Oppervlak vastleggen" (S): haal binnen 3 seconden je handen uit beeld. De
+   Kinect onthoudt 2 seconden lang hoe ver elk punt van de muur is.
+2. Optioneel maar aangeraden: "4 hoeken kalibreren" (K). Plak 4 stukjes tape op de
+   muur (de hoeken van je tekenvlak). Raak ze aan in deze volgorde: linksboven,
+   rechtsboven, rechtsonder, linksonder. Houd telkens 1 seconde stil tot je een
+   geluidje hoort, en laat dan los. Daarna past het tekenvlak precies op die 4 hoeken.
+3. Teken met je vingers. Elke vinger krijgt een eigen kleur. Meerdere tegelijk kan.
+   Je hand alleen in de lucht houden tekent niet (dat is "zweven", gele ring).
+
+- Tekening wissen (C), apart venster voor een beamer of tweede scherm (F, daarin
+  F11 = volledig scherm), screenshot naar het bureaublad.
+- Met een beamer op de muur zie je de tekening verschijnen waar je de muur raakt.
+
+
+4. TESTEN HOE NAUWKEURIG HET IS
+-------------------------------
+- Vink "Doelen-test" aan: er verschijnen 9 doelen. Kalibreer eerst de 4 hoeken,
+  vul de breedte van je tekenvlak in (cm) en tik op elk doel. Het programma toont
+  hoeveel cm elke tik naast het doel valt, en het gemiddelde.
+- Verwacht ongeveer 1 tot 2 cm op 1 m afstand.
+
+
+5. ALS HET NIET GOED WERKT
+--------------------------
+- Het Kinect-beeld rechts ("Afstand tot het oppervlak") toont rood = aanraken,
+  geel = zweven.
+- Rode vlekken zonder dat je iets aanraakt: verhoog "Aanraken vanaf" of
+  "Kleinste aanraking", of leg het oppervlak opnieuw vast.
+- Vinger op de muur maar geen rood: verlaag "Aanraken vanaf", verhoog
+  "Aanraken tot", of zet de Kinect dichterbij of schuiner.
+- Lijnen verspringen: zet de Kinect stabiel (statief, tape) en kalibreer opnieuw.

@@ -1,0 +1,24 @@
+<!-- Optional: Visual Studio 2022 or "dotnet build". build.bat does the same with the compiler built into Windows. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>5</LangVersion>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>KinectBridge</AssemblyName>
+    <RootNamespace>KinectBridge</RootNamespace>
+    <OutputPath>bin\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <KinectDir Condition="'$(KinectDir)' == ''">$(KINECTSDK20_DIR)</KinectDir>
+    <KinectAssembly Condition="'$(KinectAssembly)' == ''">$(KinectDir)Assemblies\Microsoft.Kinect.dll</KinectAssembly>
+    <KinectFaceDir Condition="'$(KinectFaceDir)' == ''">$(KinectDir)Redist\Face\x64\</KinectFaceDir>
+    <KinectFaceData Condition="'$(KinectFaceData)' == ''">$(KinectFaceDir)NuiDatabase\</KinectFaceData>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.Kinect"><HintPath>$(KinectAssembly)</HintPath></Reference>
+    <Reference Include="Microsoft.Kinect.Face"><HintPath>$(KinectFaceDir)Microsoft.Kinect.Face.dll</HintPath></Reference>
+    <None Include="$(KinectFaceDir)Kinect20.Face.dll" Condition="Exists('$(KinectFaceDir)Kinect20.Face.dll')" Link="Kinect20.Face.dll" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(KinectFaceData)**\*" Link="NuiDatabase\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+</Project>
