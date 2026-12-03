@@ -16,3 +16,5 @@ canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #keys { margin-top: 10px; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; color: #9b968a; }
 kbd { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: #ece6d3;
   background: rgba(255,255,255,.1); border-radius: 4px; padding: 0 5px; }
+#kpreview { position: fixed; inset: auto 16px 16px auto; width: 512px; height: 424px; border-radius: 8px;
+  display: none; box-shadow: 0 2px 12px rgba(0,0,0,.5); background: #101014; }

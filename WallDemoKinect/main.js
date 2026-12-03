@@ -327,8 +327,8 @@ ipcMain.on('watchdog:log', (_event, { level = 'info', message = '', meta = {} } 
 
 // ─── Kinect v2 Bridge ───────────────────────────────────────────────────────
 // On Windows the app starts kinect-bridge/KinectBridge.exe (needs the Kinect for Windows SDK/runtime 2.0)
-// and reads bodies, hands, faces and audio from it over a local WebSocket; every message goes to the
-// wall window over IPC (also to a replacement window, so a watchdog swap keeps the Kinect).
+// and reads where people are (and, for the debug view, an infrared image) from it over a local WebSocket;
+// every message goes to the wall window over IPC (also to a replacement window, so a swap keeps the Kinect).
 //   --kinect-host=192.168.1.20  use the bridge on another computer (start-bridge-for-other-computer.bat)
 //   --no-kinect                 do not start or connect to the bridge
 const cliArg = name => {

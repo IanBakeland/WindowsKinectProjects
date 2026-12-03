@@ -5,7 +5,7 @@ import { CFG, MAX_PEOPLE, MOUSE_SLOT, params } from './config.js';
 import { createParticles } from './particles.js';
 import { loadPhotoTexture } from './photos.js';
 import { createPeople } from './people.js';
-import { createKinect, J } from './kinect.js';
+import { createKinect } from './kinect.js';
 import { drawOverlay, resizeOverlay } from './overlay.js';
 import { watchdog, loadState, startWatchdog, frameRendered, simulateCrash, triggerWatchdogRecovery } from './watchdog.js';
 
@@ -84,11 +84,10 @@ async function init() {
     samples.length = 0;
     if (kinect.fresh(now)) {
       for (const b of kinect.bodies) {
-        const j = b.joints[J.SpineMid];   // the steadiest joint while walking
-        if (b.slot >= MOUSE_SLOT || !j || j[3] === 0) continue;
+        if (b.slot >= MOUSE_SLOT) continue;
         const s = pool[samples.length];
         // Kinect camera space: x grows to the sensor's left = the right of someone facing the wall
-        s.slot = b.slot; s.t = kinect.t; s.x = (CFG.kinect.mirror ? -1 : 1) * j[0]; s.z = j[2];
+        s.slot = b.slot; s.t = kinect.t; s.x = (CFG.kinect.mirror ? -1 : 1) * b.p[0]; s.z = b.p[2];
         samples.push(s);
       }
     }

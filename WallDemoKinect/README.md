@@ -74,24 +74,19 @@ The materials are placeholders in [`src/materials.js`](src/materials.js). Each i
 
 ```jsonc
 // on connect and when the sensor appears or disappears
-{ "type": "hello", "version": 1, "available": true, "face": true, "error": null, "id": "<sensor id>" }
+{ "type": "hello", "version": 2, "available": true, "error": null, "id": "<sensor id>" }
 
-// every body frame (~30 per second)
-{ "type": "frame", "t": 12.345, "available": true,
-  "floor": [a, b, c, d],                                    // floor plane (the SDK's FloorClipPlane)
-  "audio": { "angle": 0.1, "confidence": 0.8, "level": 0.002, "speaker": "<body id>" | null },
+// every body frame (30 per second), only while a client is connected
+{ "type": "frame", "t": 12.3456,            // the sensor's own clock (s): walking speeds are computed from it
+  "available": true,
   "bodies": [{
-    "slot": 0, "id": "<tracking id>",
-    "joints": [[x, y, z, state, u, v], ...],                // 25 joints: metres (camera space), 0/1/2 =
-                                                            // not tracked/inferred/tracked, u,v in the depth image (0..1)
-    "handLeft": "open|closed|lasso|unknown|nottracked", "handLeftConfident": true,
-    "handRight": "...", "handRightConfident": true,
-    "lean": [x, y], "leanTracked": true, "clipped": "" | "Left, Bottom", "restricted": false,
-    "face": null | { "pitch": 0, "yaw": 0, "roll": 0, "happy": "no", ... }
+    "slot": 0, "id": "<tracking id>",       // slot 0-5 stays the same while the Kinect tracks that person
+    "p": [x, y, z],                          // SpineMid in camera space (m): x to the sensor's left, y up, z out
+    "uv": [u, v] | null                      // the same point in the depth/infrared image (0..1)
   }] }
 
 // only while a client asked for it (debug view), at most 10 per second
-{ "type": "preview", "w": 128, "h": 106, "data": "<base64: body index per pixel, 255 = nobody>" }
+{ "type": "ir", "w": 256, "h": 212, "data": "<base64: infrared brightness per pixel, 0-255>" }
 ```
 
 The page sends one command: `{"cmd":"preview","on":true|false}`.
