@@ -5,11 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Data Web</title>
 <link rel="stylesheet" href="styles.css">
-<!-- three.js r187 (WebGPU build) is served from vendor/ (no CDN), so the wall also runs offline -->
+<!-- three.js is served from vendor/ (no CDN), so the wall also runs offline: r187 (WebGPU build) for
+     src/particles.js, r160 (WebGL build) for src/particles-webgl.js on GPUs without WebGPU -->
 <script type="importmap">
 { "imports": {
   "three/webgpu": "./vendor/three/three.webgpu.js",
-  "three/tsl": "./vendor/three/three.tsl.js"
+  "three/tsl": "./vendor/three/three.tsl.js",
+  "three/webgl": "./vendor/three-webgl/three.module.js"
 } }
 </script>
 </head>

@@ -1,9 +1,8 @@
 // ─── Data Web wall: entry point ─────────────────────────────────────────────
-// Loaded by index.html. Loads the photos, starts the WebGPU field and runs the main loop:
+// Loaded by index.html. Loads the photos, starts the GPU field and runs the main loop:
 //   Kinect bodies (+ mouse) → people.js (wind / gather) → particles.js (GPU) → debug overlay → watchdog
 import { CFG, MAX_PEOPLE, MOUSE_SLOT, params } from './config.js';
-import { createParticles } from './particles.js';
-import { loadPhotoTexture } from './photos.js';
+import { loadPhotos } from './photos.js';
 import { createPeople } from './people.js';
 import { createKinect } from './kinect.js';
 import { drawOverlay, resizeOverlay } from './overlay.js';
@@ -51,11 +50,27 @@ init().catch(err => {
   setTimeout(() => triggerWatchdogRecovery(`gpu-init-failed:${err.message}`), 3000);
 });
 
+// WebGPU when the GPU really has it, otherwise the WebGL2 version of the same field. Older GPUs (an Intel
+// HD 4000 has no Direct3D 12 or Vulkan driver) get no WebGPU adapter, or only Chromium's CPU fallback,
+// which is far too slow. ?gl=webgl (main.js: --webgl) forces WebGL2, to test that path anywhere.
+async function pickBackend() {
+  if (params.get('gl') === 'webgl' || !navigator.gpu) return 'webgl';
+  try {
+    const adapter = await navigator.gpu.requestAdapter();
+    if (!adapter) return 'webgl';
+    return adapter.isFallbackAdapter || (adapter.info && adapter.info.isFallbackAdapter) ? 'webgl' : 'webgpu';
+  } catch (_) { return 'webgl'; }
+}
+
 async function init() {
   setMsg('Loading photos…');
-  const photoTexture = await loadPhotoTexture(CFG.photoSize);
+  // import only the chosen one: each loads its own three.js build
+  const [photos, { createParticles }] = await Promise.all([
+    loadPhotos(CFG.photoSize),
+    pickBackend().then(b => import(b === 'webgpu' ? './particles.js' : './particles-webgl.js')),
+  ]);
   const field = await createParticles({
-    canvas, photoTexture,
+    canvas, photos,
     // the GPU was reset (driver update, sleep, crash): the device is gone, so start a fresh window
     onDeviceLost: info => triggerWatchdogRecovery(`webgpu-device-lost:${info && info.message}`),
   });
@@ -122,7 +137,7 @@ function updateStats(field) {
   const walking = seen.filter(s => s.wind > 0.5).length, standing = seen.filter(s => s.gather > 0).length;
   ui.stats.textContent =
     `fps        ${watchdog.fps.toFixed(0)}\n` +
-    `particles  ${(field.count / 1000).toFixed(0)}k\n` +
+    `particles  ${(field.count / 1000).toFixed(0)}k · ${field.backend}\n` +
     `kinect     ${kinectStatus()}\n` +
     `people     ${seen.length} · ${walking} walking · ${standing} standing\n` +
     `watchdog   ${watchdog.status}`;

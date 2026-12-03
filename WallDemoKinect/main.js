@@ -48,6 +48,7 @@ const MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.wgsl': 'text/plain; charset=utf-8',
+  '.glsl': 'text/plain; charset=utf-8',
   '.csv': 'text/csv; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -60,7 +61,10 @@ const MIME_TYPES = {
 const WATCHDOG_CFG = {
   checkIntervalMs: 1500,        // How often Main checks renderer health
   heartbeatTimeoutMs: 6500,     // Max time without renderer heartbeat before restart
-  startupGraceMs: 20000,        // Max time for initial load (213 photos + shader compile) + first frame
+  // Max time for initial load (213 photos + shader compile) + first frame. 40 s, not 20: on an Intel HD 4000
+  // (WebGL2 through Direct3D 11) the first-ever compile of the particle shader alone takes ~15 s; later
+  // starts hit Chromium's shader cache and are fast.
+  startupGraceMs: 40000,
   swapReadyTimeoutMs: 12000,    // Max wait for replacement window's first frame before showing it anyway
   minRestartCooldownMs: 2500,   // Cooldown between consecutive restarts
   maxHighResFailures: 2,        // Fallback from 400k to 150k particles after repeated GPU errors
@@ -95,6 +99,7 @@ function buildAppUrl() {
   params.set('points', String(watchdogState.particles));
   params.set('restarts', String(watchdogState.restartCount));
   if (process.argv.includes('--kinect-sim')) params.set('kinect', 'sim');   // simulated people, to test without a Kinect
+  if (process.argv.includes('--webgl')) params.set('gl', 'webgl');           // WebGL2 field even where WebGPU works
   return `app://bundle/index.html?${params.toString()}`;
 }
 

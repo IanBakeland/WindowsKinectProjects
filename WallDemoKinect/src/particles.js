@@ -18,9 +18,14 @@ async function shader(name) {
   return res.text();
 }
 
-// canvas: the page's canvas · photoTexture: photos.js · onDeviceLost: called when the GPU is reset
-export async function createParticles({ canvas, photoTexture, onDeviceLost }) {
+// canvas: the page's canvas · photos: photos.js · onDeviceLost: called when the GPU is reset
+export async function createParticles({ canvas, photos: pixels, onDeviceLost }) {
   if (!navigator.gpu) throw new Error('this computer has no WebGPU');
+  const photoTexture = new THREE.DataArrayTexture(pixels.data, pixels.size, pixels.size, pixels.layers);
+  photoTexture.colorSpace = THREE.NoColorSpace;
+  photoTexture.minFilter = photoTexture.magFilter = THREE.LinearFilter;
+  photoTexture.generateMipmaps = false;
+  photoTexture.needsUpdate = true;
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false });
   await renderer.init();
   if (!renderer.backend.isWebGPUBackend) throw new Error('WebGPU could not start (the field needs WGSL compute)');
@@ -155,5 +160,5 @@ export async function createParticles({ canvas, photoTexture, onDeviceLost }) {
   // wall position (m) → CSS pixels, for the debug overlay (the field is flat at z ≈ 0)
   const toScreen = (x, y) => [(x / wall.x + 0.5) * innerWidth, (0.5 - y / wall.y) * innerHeight];
 
-  return { renderer, wall, count, resize, render, toScreen };
+  return { renderer, wall, count, resize, render, toScreen, backend: 'WebGPU' };
 }

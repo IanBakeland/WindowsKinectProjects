@@ -1,12 +1,12 @@
-// ─── Product photos → one GPU texture array (layer = photo id) ──────────────
+// ─── Product photos → pixels for one GPU texture array (layer = photo id) ───
 // photos/photos.csv lists the 213 A@W product photos (id,file,group,…, sorted by id). Every photo is
 // stretched to size × size, like TouchDesigner's photo_lib, and copied without colour conversion:
 // the shader samples the JPEG values as they are.
-import * as THREE from 'three/webgpu';
-
+// Returns plain pixels; particles.js (WebGPU) and particles-webgl.js each wrap them in a texture of their
+// own three.js build.
 const FOLDER = new URL('../photos/', import.meta.url);
 
-export async function loadPhotoTexture(size) {
+export async function loadPhotos(size) {
   const csv = await fetchOk(new URL('photos.csv', FOLDER)).then(r => r.text());
   // id and file never contain commas, so the second field is always the file name
   const files = csv.trim().split(/\r?\n/).slice(1).map(line => line.split(',')[1]).filter(Boolean);
@@ -24,12 +24,7 @@ export async function loadPhotoTexture(size) {
     bitmap.close();
   });
 
-  const tex = new THREE.DataArrayTexture(data, size, size, files.length);
-  tex.colorSpace = THREE.NoColorSpace;
-  tex.minFilter = tex.magFilter = THREE.LinearFilter;
-  tex.generateMipmaps = false;
-  tex.needsUpdate = true;
-  return tex;
+  return { data, size, layers: files.length };
 }
 
 async function fetchOk(url) {
