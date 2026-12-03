@@ -1,6 +1,7 @@
 @echo off
-rem Rebuilds KinectBridge.exe on Windows with the Kinect SDK's own files (only needed if the
-rem ready-made bin\KinectBridge.exe does not work, e.g. for face tracking). No Visual Studio needed.
+rem Builds bin\KinectBridge.exe with the C# compiler that comes with Windows, against the Kinect SDK 2.0,
+rem and copies the Kinect and Face files next to it. Run once before npm start / npm run dist:win.
+rem No Visual Studio needed.
 setlocal
 cd /d "%~dp0"
 

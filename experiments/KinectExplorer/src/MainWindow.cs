@@ -115,6 +115,10 @@ namespace KinectExplorer
         }
 
         // ─── Start / stop ───────────────────────────────────────────────────
+        // Opens a reader for every stream at once, so the fps of each stream can be shown. The handlers below
+        // return early (without copying pixels) for streams the current view does not show, which keeps the
+        // unused streams cheap.
+        // In WPF the FrameArrived events arrive on the UI thread, so the handlers can touch the window directly.
         void StartKinect()
         {
             try

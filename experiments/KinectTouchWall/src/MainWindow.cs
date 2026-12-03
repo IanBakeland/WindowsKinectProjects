@@ -187,6 +187,8 @@ namespace KinectTouchWall
             if (sensor == null) return;
             picking = false; ShowPreview(false);
             // the Kinect's own lens table: turns depth pixels into exact 3D points
+            // (the table gives, per depth pixel, x/z and y/z of its ray; it is only available once the Kinect
+            // has sent its calibration, so before that TouchDetector keeps a generic lens model)
             PointF[] table = sensor.CoordinateMapper.GetDepthFrameToCameraSpaceTable();
             if (table != null && table.Length == N)
             {

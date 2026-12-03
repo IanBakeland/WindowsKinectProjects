@@ -50,6 +50,16 @@ namespace KinectBridge
             Thread.Sleep(Timeout.Infinite);   // the Kinect and the server run on their own threads
         }
 
+        // How a program talks to the Kinect v2 (the same pattern in all three demos):
+        // 1. KinectSensor.GetDefault() connects to the Kinect runtime ("KinectService", installed with the SDK).
+        //    The runtime owns the USB connection and does the heavy work, such as skeleton tracking on the GPU;
+        //    our program only receives results. GetDefault() also works with no Kinect plugged in:
+        //    IsAvailable / IsAvailableChanged tell whether a sensor is really there (plugging in later works).
+        // 2. Each data stream has a "source"; OpenReader() gives a reader whose FrameArrived event fires for
+        //    every new frame (bodies 30 per second). The events come on a background thread in a console app.
+        // 3. sensor.Open() starts the streams.
+        // If the SDK/runtime is not installed, the first call into Microsoft.Kinect.dll throws: we catch that
+        // and keep the WebSocket server running, so the wall can show "Kinect runtime missing".
         static void StartKinect(bool useFace)
         {
             try
@@ -107,16 +117,21 @@ namespace KinectBridge
             Vector4 floor;
             lock (kinectLock)
             {
+                // A frame must be disposed quickly (the using block): while we hold it, the runtime does not
+                // deliver new ones. AcquireFrame() returns null when the frame was already replaced.
                 using (BodyFrame f = e.FrameReference.AcquireFrame())
                 {
                     if (f == null) return;
-                    f.GetAndRefreshBodyData(bodies);
+                    f.GetAndRefreshBodyData(bodies);   // refills the same 6 Body objects: no garbage per frame
                     floor = f.FloorClipPlane;
                 }
             }
             if (faces != null) faces.Update(bodies);
             if (server.ClientCount == 0) return;
 
+            // CoordinateMapper converts between the Kinect's spaces: camera space (metres, 3D), depth space
+            // (512 x 424 pixels) and colour space (1920 x 1080). Joints come in camera space; u, v in the depth
+            // image let the wall's debug view draw skeletons without the SDK.
             CoordinateMapper mapper = sensor.CoordinateMapper;
             StringBuilder sb = new StringBuilder(4096);
             sb.Append("{\"type\":\"frame\",\"t\":").Append(N((DateTime.UtcNow - start).TotalSeconds, "0.000"));
@@ -158,6 +173,8 @@ namespace KinectBridge
                 sb.Append('}');
             }
             sb.Append("]}");
+            // JSON is written by hand: .NET Framework 4 has no built-in JSON writer, and a NuGet package would
+            // break the "no Visual Studio needed" build.bat. N() and Str() below keep numbers and strings valid.
             server.Broadcast(sb.ToString());
         }
 
