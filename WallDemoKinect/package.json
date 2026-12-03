@@ -7,9 +7,8 @@
   "author": "Architect@Work",
   "license": "ISC",
   "scripts": {
-    "start": "env -u ELECTRON_RUN_AS_NODE electron .",
-    "dist:mac": "electron-builder --mac dmg --arm64",
-    "start:kinect-sim": "env -u ELECTRON_RUN_AS_NODE electron . --kinect-sim",
+    "start": "electron .",
+    "start:kinect-sim": "electron . --kinect-sim",
     "dist:mac": "electron-builder --mac dmg --arm64",
     "dist:win": "electron-builder --win nsis --x64",
     "dist:all": "electron-builder --mac dmg --arm64 && electron-builder --win nsis --x64"
