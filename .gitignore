@@ -5,3 +5,5 @@ obj/
 installers/
 .DS_Store
 ._*
+.vs/
+*.user
