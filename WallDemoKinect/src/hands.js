@@ -140,6 +140,10 @@ function kinectHands(now, used) {
 }
 
 // ─── Per frame: read all inputs, smooth them and hand them to the GPU ───────
+// Scratch vectors, reused every frame: allocating new ones for 12 slots at 60-160 fps creates thousands of
+// short-lived objects per second, and their garbage collection pauses show up as hitches on a 24/7 wall.
+const prevPos = new THREE.Vector3(), frameVel = new THREE.Vector3(), ZERO = new THREE.Vector3();
+
 export function updateHands(dt, now) {
   let detected = [];
   const used = new Array(MAX_HANDS).fill(false);
@@ -179,14 +183,14 @@ export function updateHands(dt, now) {
   }
 
   hands.forEach((h, i) => {
-    const prev = h.pos.clone();
+    prevPos.copy(h.pos);
     // frame-rate independent smoothing: the same feel at 30, 60 or 160 fps
     h.pos.lerp(h.target, 1 - Math.pow(1 - CFG.handSmooth, dt * 60));
     h.pinch += (h.pinchT - h.pinch) * Math.min(1, dt * 10);
-    const v = h.pos.clone().sub(prev).divideScalar(Math.max(dt, 1e-3)).clampLength(0, 12);
-    h.vel.lerp(v, 0.3);
+    frameVel.subVectors(h.pos, prevPos).divideScalar(Math.max(dt, 1e-3)).clampLength(0, 12);
+    h.vel.lerp(frameVel, 0.3);
     simUniforms.uHand.value[i].set(h.pos.x, h.pos.y, h.pos.z, h.active ? 1 : 0);
-    simUniforms.uHandVel.value[i].copy(h.active ? h.vel : new THREE.Vector3());
+    simUniforms.uHandVel.value[i].copy(h.active ? h.vel : ZERO);
     simUniforms.uPinch.value[i] = h.pinch;
   });
 }

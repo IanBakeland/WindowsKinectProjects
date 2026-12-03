@@ -4,6 +4,7 @@
 import { CFG } from './config.js';
 import { THEMES } from './palette.js';
 import { CATEGORIES } from './materials.js';
+import * as THREE from 'three';
 import { camera, view } from './scene.js';
 import { hands, track, video, kinect } from './hands.js';
 import { J, BONES } from './kinect.js';
@@ -11,8 +12,9 @@ import { J, BONES } from './kinect.js';
 const preview = document.getElementById('preview'), pctx = preview.getContext('2d');
 
 const overlay = document.getElementById('overlay'), octx = overlay.getContext('2d');
+const projected = new THREE.Vector3();   // reused: toScreen runs several times per frame
 export function toScreen(v) {
-  const p = v.clone().project(camera);
+  const p = projected.copy(v).project(camera);
   return [(p.x + 1) / 2 * innerWidth, (1 - p.y) / 2 * innerHeight];
 }
 export function drawOverlay() {
@@ -60,7 +62,11 @@ export function drawOverlay() {
 const kpreview = document.getElementById('kpreview'), kctx = kpreview.getContext('2d');
 const PERSON = ['#4fc3f7', '#ffb74d', '#81c784', '#f06292', '#ba68c8', '#fff176'];
 const HAND_COLOR = { open: '#5fd36a', closed: '#ec4a3c', lasso: '#4a8cff' };
+// the same colours as numbers, darkened for the silhouette image (parsed once, not per pixel per frame)
+const PERSON_RGB = PERSON.map(hex => { const c = parseInt(hex.slice(1), 16); return [(c >> 16) * 0.45, ((c >> 8) & 255) * 0.45, (c & 255) * 0.45]; });
+const NOBODY_RGB = [0x18, 0x18, 0x1e];
 let kImage = null;
+const kSmall = document.createElement('canvas');   // the silhouette at its own size, scaled up when drawn
 function drawKinectView() {
   const W = kpreview.width, H = kpreview.height, fx = u => (CFG.mirror ? u : 1 - u) * W;
   kctx.fillStyle = '#101014'; kctx.fillRect(0, 0, W, H);
@@ -68,16 +74,15 @@ function drawKinectView() {
   if (pv) {   // person index image → colours, scaled up
     if (!kImage || kImage.width !== pv.w) kImage = new ImageData(pv.w, pv.h);
     for (let i = 0; i < pv.data.length; i++) {
-      const p = pv.data[i], c = p < 6 ? parseInt(PERSON[p].slice(1), 16) : 0x18181e;
+      const p = pv.data[i], rgb = p < 6 ? PERSON_RGB[p] : NOBODY_RGB;
       const x = i % pv.w, o = (Math.floor(i / pv.w) * pv.w + (CFG.mirror ? x : pv.w - 1 - x)) * 4;
-      kImage.data[o] = (c >> 16) * (p < 6 ? 0.45 : 1); kImage.data[o + 1] = ((c >> 8) & 255) * (p < 6 ? 0.45 : 1);
-      kImage.data[o + 2] = (c & 255) * (p < 6 ? 0.45 : 1); kImage.data[o + 3] = 255;
+      kImage.data[o] = rgb[0]; kImage.data[o + 1] = rgb[1]; kImage.data[o + 2] = rgb[2]; kImage.data[o + 3] = 255;
     }
-    const tmp = drawKinectView.tmp || (drawKinectView.tmp = document.createElement('canvas'));
-    tmp.width = pv.w; tmp.height = pv.h;
-    tmp.getContext('2d').putImageData(kImage, 0, 0);
+    // setting a canvas' width reallocates and clears it, so only do that when the size really changes
+    if (kSmall.width !== pv.w || kSmall.height !== pv.h) { kSmall.width = pv.w; kSmall.height = pv.h; }
+    kSmall.getContext('2d').putImageData(kImage, 0, 0);
     kctx.imageSmoothingEnabled = false;
-    kctx.drawImage(tmp, 0, 0, W, H);
+    kctx.drawImage(kSmall, 0, 0, W, H);
   }
   // sound: a line from the Kinect toward where it hears someone (stronger = more certain)
   const a = kinect.audio;

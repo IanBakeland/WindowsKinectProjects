@@ -19,7 +19,8 @@ export function updateMemory(dt) {
     n.heat = clamp(n.heat + (near ? 2 : -0.7) * dt, 0, 1);
     n.mem = Math.min(1, n.mem + n.heat * CFG.memoryRate * dt);
   }
-  pointsMat.uniforms.uMem.value = nodes.map(n => n.mem);
+  const mem = pointsMat.uniforms.uMem.value;   // written in place: no new array every frame
+  for (let i = 0; i < nodes.length; i++) mem[i] = nodes[i].mem;
 }
 
 // one card per hand, so two people (or two hands) can open materials side by side
