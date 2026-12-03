@@ -13,7 +13,8 @@
     "dist:mac": "electron-builder --mac dmg --arm64",
     "dist:win": "electron-builder --win nsis --x64",
     "dist:win:webgl": "electron-builder --win nsis --x64 -c.extraMetadata.forceWebgl=true -c.win.artifactName=Data-Web-Wall-Demo-Setup-win-x64-webgl.exe",
-    "dist:all": "electron-builder --mac dmg --arm64 && electron-builder --win nsis --x64"
+    "dist:win:lowend": "electron-builder --win nsis --x64 -c.extraMetadata.points=100000 -c.win.artifactName=Data-Web-Wall-Demo-Setup-win-x64-lowend.exe",
+    "dist:all": "npm run dist:mac && npm run dist:win && npm run dist:win:lowend"
   },
   "build": {
     "appId": "com.architectatwork.dataweb.walldemo",

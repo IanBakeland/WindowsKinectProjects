@@ -114,8 +114,10 @@ The saved state lives in localStorage under `aaw_wall_state_v2`: the moment in t
 ## Build installers
 
 ```bash
-npm run dist:win   # Windows x64 NSIS installer; includes kinect-bridge/bin, so run build.bat first
-npm run dist:mac   # macOS Apple Silicon .dmg (not signed: right-click → Open the first time)
+npm run dist:win          # Windows x64 NSIS installer; includes kinect-bridge/bin, so run build.bat first
+npm run dist:win:lowend   # the same with 100k particles instead of 400k, for weak GPUs (--points still overrides it)
+npm run dist:mac          # macOS Apple Silicon .dmg (not signed: right-click → Open the first time)
+npm run dist:all          # all three
 ```
 
 Output: `dist/`.

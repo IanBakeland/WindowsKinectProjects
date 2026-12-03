@@ -84,8 +84,9 @@ const watchdogState = {
   lastRestartAt: 0,
   restartCount: 0,
   consecutiveGpuFailures: 0,
-  // --points=250000 for a slower GPU (measured: 400k ≈ 33 fps on an Apple M4, 150k ≈ 44 fps)
-  particles: Number((process.argv.find(a => a.startsWith('--points=')) || '').slice(9)) || 400000,
+  // --points=250000 for a slower GPU (measured: 400k ≈ 33 fps on an Apple M4, 150k ≈ 44 fps);
+  // the dist:win:lowend build bakes a lower count into package.json
+  particles: Number((process.argv.find(a => a.startsWith('--points=')) || '').slice(9)) || require('./package.json').points || 400000,
   forceWebgl: process.argv.includes('--webgl') || !!require('./package.json').forceWebgl,
 };
 
