@@ -18,7 +18,7 @@ const restartCount = +params.get('restarts') || 0;
 export const watchdog = {
   lastFrameTime: performance.now(),
   frameCount: 0,
-  fps: 60,                 // smoothed, updated by the main loop
+  fps: 60,                 // frames per second over the last 0.5 s, updated by the main loop
   firstFrameSent: false,
   lowFpsSeconds: 0,
   restarting: false,

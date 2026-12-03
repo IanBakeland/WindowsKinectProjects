@@ -147,6 +147,9 @@ export async function createParticles({ canvas, photoTexture, onDeviceLost }) {
 
     renderer.compute(compute);
     pipeline.render();
+    // The photos are on the GPU now. three keeps the 223 MB source array in the JS heap for re-uploads we never
+    // need (after a GPU reset the watchdog starts a fresh window), so drop it: the heap goes from ~256 to ~33 MB.
+    if (photoTexture.image.data) photoTexture.image.data = null;
   }
 
   // wall position (m) → CSS pixels, for the debug overlay (the field is flat at z ≈ 0)

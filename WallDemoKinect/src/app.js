@@ -69,7 +69,7 @@ async function init() {
   // Samples handed to people.js, reused every frame: no allocation in the render loop.
   const pool = Array.from({ length: MAX_PEOPLE }, () => ({ slot: 0, t: 0, x: 0, z: 0 }));
   const samples = [];
-  let last = performance.now(), lastStats = 0;
+  let last = performance.now(), lastStats = 0, statFrames = 0;
 
   field.renderer.setAnimationLoop(() => {
     if (watchdog.simulatedFreeze) return;   // Shift+W: stop drawing so the watchdog has something to catch
@@ -79,7 +79,6 @@ async function init() {
     const dt = Math.min(Math.max(rawDt, 0), 0.1);
     last = now;
     time = (time + dt * CFG.field.flowSpeed) % 10000;   // loops like TouchDesigner's speed_time; floats stay precise
-    watchdog.fps += (1 / Math.max(rawDt, 1e-3) - watchdog.fps) * 0.05;
 
     samples.length = 0;
     if (kinect.fresh(now)) {
@@ -100,7 +99,9 @@ async function init() {
 
     field.render(dt, time, people.slots);
     drawOverlay(field, people, kinect);
-    if (now - lastStats > 300) { lastStats = now; updateStats(field); }   // DOM text ~3× per second
+    statFrames++;
+    // frames counted over the interval: an average of 1/dt would overstate it when frame times vary
+    if (now - lastStats > 500) { watchdog.fps = statFrames * 1000 / (now - lastStats); statFrames = 0; lastStats = now; updateStats(field); }
     frameRendered(field.count);
   });
 }
