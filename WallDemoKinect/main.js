@@ -399,12 +399,18 @@ function connectKinect() {
     if (KINECT.previewWanted) ws.send(JSON.stringify({ cmd: 'preview', on: true }));
   };
   ws.onmessage = e => { for (const w of kinectWindows()) w.webContents.send('kinect:message', e.data); };
-  ws.onerror = () => {};   // onclose follows and retries
-  ws.onclose = () => {
+  // Electron 35's WebSocket fires only 'error', never 'close', when the connection is refused (the bridge
+  // was just spawned and is not listening yet), so both events lead to the same single retry.
+  let ended = false;
+  const retry = () => {
+    if (ended) return;
+    ended = true;
     if (KINECT.ws === ws) KINECT.ws = null;
     if (KINECT.status === 'connected') setKinectStatus('connecting', 'verbinding met de Kinect Bridge verloren');
     if (!isQuitting) KINECT.retry = setTimeout(connectKinect, 2000);
   };
+  ws.onerror = retry;
+  ws.onclose = retry;
 }
 
 ipcMain.on('kinect:command', (_event, cmd = {}) => {
