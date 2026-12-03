@@ -20,7 +20,8 @@
       "main.js",
       "preload.js",
       "index.html",
-      "kinect.js",
+      "styles.css",
+      "src/**/*",
       "vendor/**/*",
       "package.json"
     ],
