@@ -1,3 +1,10 @@
+// ─── Data Web wall: Electron main process ───────────────────────────────────
+// Runs outside the web page and keeps the installation alive:
+//   - serves the app's files over a private app:// scheme (offline, no local web server or firewall prompt)
+//   - layers 2 and 3 of the watchdog: watches the page's heartbeat and Chromium crash events, and restarts by
+//     preparing a hidden replacement window that is only shown once it has drawn (no blank screen)
+//   - starts kinect-bridge/KinectBridge.exe on Windows and relays its WebSocket messages to the page over IPC
+// The page itself (index.html + src/) never gets Node.js access: preload.js exposes only a few named functions.
 const {
   app,
   BrowserWindow,
