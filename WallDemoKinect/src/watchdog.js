@@ -113,7 +113,7 @@ export function startWatchdog(options) {
       return;
     }
 
-    if (electron) electron.sendHeartbeat({ fps: Math.round(watchdog.fps), frameCount: watchdog.frameCount, restarts: restartCount });
+    if (electron) electron.sendHeartbeat();
   }, 1000);
 }
 

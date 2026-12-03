@@ -23,7 +23,6 @@ app.commandLine.appendSwitch('enable-gpu-rasterization');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
-app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 // Register custom privileged scheme so ES Modules, ImportMaps, the Fetch API and WebGPU work 100% offline
 // without opening any network port or triggering Windows Firewall popups.
@@ -41,20 +40,15 @@ protocol.registerSchemesAsPrivileged([
   },
 ]);
 
+// Every file type the app loads (ES modules need the right type; anything else is served as bytes)
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
   '.wgsl': 'text/plain; charset=utf-8',
   '.glsl': 'text/plain; charset=utf-8',
   '.csv': 'text/csv; charset=utf-8',
-  '.png': 'image/png',
   '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.svg': 'image/svg+xml',
-  '.ico': 'image/x-icon',
 };
 
 // ─── Watchdog Configuration & State ─────────────────────────────────────────
@@ -299,7 +293,7 @@ function startWatchdogLoop() {
 }
 
 // ─── IPC Handlers from Renderer Watchdog ────────────────────────────────────
-ipcMain.on('watchdog:heartbeat', (event, payload = {}) => {
+ipcMain.on('watchdog:heartbeat', event => {
   const senderWin = BrowserWindow.fromWebContents(event.sender);
   if (!senderWin) return;
 
@@ -358,7 +352,6 @@ const KINECT = {
   retry: null,
   previewWanted: false,
   status: 'off',
-  detail: '',
 };
 
 function kinectWindows() {
@@ -366,9 +359,9 @@ function kinectWindows() {
 }
 
 function setKinectStatus(status, detail = '') {
+  if (status !== KINECT.status) logWatchdog('info', `Kinect: ${status}${detail ? ` (${detail})` : ''}`);
   KINECT.status = status;
-  KINECT.detail = detail;
-  for (const w of kinectWindows()) w.webContents.send('kinect:status', { status, detail });
+  for (const w of kinectWindows()) w.webContents.send('kinect:status', { status });
 }
 
 function findKinectBridge() {
@@ -431,13 +424,7 @@ ipcMain.on('kinect:command', (_event, cmd = {}) => {
   if (KINECT.ws && KINECT.ws.readyState === 1) KINECT.ws.send(JSON.stringify(cmd));
 });
 
-ipcMain.handle('kinect:get-status', () => ({
-  status: KINECT.status,
-  detail: KINECT.detail,
-  host: KINECT.host,
-  platform: process.platform,
-  enabled: KINECT.enabled,
-}));
+ipcMain.handle('kinect:get-status', () => ({ status: KINECT.status }));
 
 // ─── App Lifecycle & Protocol Setup ─────────────────────────────────────────
 app.whenReady().then(() => {

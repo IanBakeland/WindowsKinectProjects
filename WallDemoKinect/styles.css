@@ -1,5 +1,6 @@
-/* Data Web wall: page styles. The particles are drawn with WebGPU (src/particles.js) on black, as in the
-   TouchDesigner original; this file only styles the HTML on top: the info panel and the debug overlay. */
+/* Data Web wall: page styles. The particles are drawn on black (src/particles.js, or particles-webgl.js
+   without WebGPU), as in the TouchDesigner original; this file only styles the HTML on top: the info panel
+   and the debug overlay. */
 
 html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #ece6d3;
   font-family: ui-sans-serif, -apple-system, "Helvetica Neue", Arial, sans-serif; }

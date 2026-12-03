@@ -3,7 +3,7 @@
 // fills while they stand still (the gather).
 // Bottom right: what the Kinect sees, as its infrared image, with every tracked person marked and an arrow
 // of their movement over the floor (sideways = sideways, toward the sensor = down).
-import { CFG } from './config.js';
+import { CFG, MOUSE_SLOT } from './config.js';
 
 const overlay = document.getElementById('overlay'), ctx = overlay.getContext('2d');
 const kview = document.getElementById('kpreview'), kctx = kview.getContext('2d');
@@ -80,7 +80,7 @@ function drawKinectView(people, kinect) {
   if (!ir) kctx.fillText('waiting for the infrared image…', 10, 20);
 }
 
-const label = i => (i === 6 ? 'mouse' : 'P' + (i + 1));
+const label = i => (i === MOUSE_SLOT ? 'mouse' : 'P' + (i + 1));
 const state = s => (s.gather > 0 ? 'gather' : s.wind > 0.5 ? 'wind' : '');
 
 function arrow(c, x0, y0, x1, y1, alpha) {
