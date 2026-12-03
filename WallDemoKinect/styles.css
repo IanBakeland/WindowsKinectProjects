@@ -1,7 +1,8 @@
 /* Data Web wall: page styles. The particle web itself is drawn with WebGL (src/scene.js); this file only
    styles the HTML on top of it: the info panel, the material cards, the hint and the debug previews.
-   Colours come from the Le Corbusier palette (see DESIGN.md and src/palette.js). Light theme by default,
-   dark theme (noir d'ivoire) under body[data-theme="dark"]. */
+   Colours come from the Le Corbusier palette (see DESIGN.md and src/palette.js). The base rules are the light
+   theme (blanc ivoire); the dark theme (noir d'ivoire, the app's default) overrides them under
+   body[data-theme="dark"]. */
 
 html, body { margin: 0; height: 100%; overflow: hidden;
   background: radial-gradient(ellipse at 50% 45%, #f4efe0 0%, #ece6d3 60%, #ddd5c0 100%);   /* blanc ivoire */
