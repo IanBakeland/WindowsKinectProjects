@@ -305,7 +305,7 @@ The macOS build is not signed with a paid Apple certificate. On first launch, ri
 **Important implementation details**
 - **Seeded randomness.** The particle layout comes from a seeded random generator (`util.js`). The order of the random calls in `scene.js` is part of the layout: moving them changes the web.
 - **Material count.** The number of materials is compiled into the particle shader. Saved collective memory is only restored when that number is unchanged.
-- **Simulator stays in sync.** The bridge's JSON format (`hello`, `frame`, `preview`) is described in `src/kinect.js` and must stay identical in `Bridge.cs` and the simulator.
+- **Simulator stays in sync.** The bridge's JSON format (`hello`, `frame`, `preview`) is described in [WallDemoKinect/README.md](WallDemoKinect/README.md#bridge-messages) and must stay identical in `Bridge.cs` and the simulator in `src/kinect.js`.
 - **Live tuning.** Most values can be changed from the DevTools console (Ctrl+Shift+I): `dataWeb.CFG`, `dataWeb.uniforms.uFlow.value = 1`.
 
 **Known issues**
