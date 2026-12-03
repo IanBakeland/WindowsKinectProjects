@@ -4,5 +4,3 @@
 *.js text
 *.html text
 *.md text
-*.wasm binary
-*.task binary
