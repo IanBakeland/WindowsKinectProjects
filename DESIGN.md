@@ -42,11 +42,13 @@ People are tracked as **one point each** on the floor: from the first frame they
 
 | What a person does | What the wall does | Values (`CFG.people`) |
 | :--- | :--- | :--- |
-| **Walks past** | **Wind**: particles around the person are dragged toward the person's speed, with a little gusty swirl. The spring that holds every particle pulls it back afterwards, so a walker leaves a wake that settles in 1–2 s. | wind starts at `walkMin` 0.25 m/s, full at `walkFull` 0.9 m/s; field `windRadius` 1.3 m (1.6× taller than wide, like a person); `windDrag` 6 /s; `windBoost` 1.8× the walker's speed |
-| **Stands still** | **Gather**: after a moment, the material of the form behind the person assembles into a dense shape in front of them: a few merged lobes, with loose particles floating around it. The photo reads clearly in it. | standing = slower than `stillSpeed` 0.15 m/s for `stillDelay` 0.5 s; builds up in `attack` 1.0 s; shape `gatherRadius` 0.75 m at height `gatherY` −0.1 m |
+| **Walks past** | **Wind**: particles around the person are dragged toward the person's speed, with a little gusty swirl. The spring that holds every particle pulls it back afterwards, so a walker leaves a wake that settles in 1–2 s. | wind starts at `walkMin` 0.25 m/s, full at `walkFull` 0.9 m/s; field `windRadius` 1.8 m (1.6× taller than wide, like a person); `windDrag` 8 /s; `windBoost` 2.6× the walker's speed |
+| **Stands still** | **Gather**: after a moment, the material of the form behind the person assembles into a dense shape in front of them: a few merged lobes, with loose particles floating around it. The photo reads clearly in it. | standing = slower than `stillSpeed` 0.15 m/s for `stillDelay` 0.5 s; builds up in `attack` 1.6 s; shape `gatherRadius` 1.0 m at height `gatherY` −0.1 m |
 | **Walks on or leaves** | The shape dissolves back into the flow. | `release` 2.5 s |
 
-- **Why the delay before gathering:** people slow down and turn their heads while walking. Gathering only after 0.8 s of real standing keeps the wall calm for passers-by and makes the shape feel like an answer to *stopping*.
+- **Why the wake is this strong:** with the first values (`windRadius` 1.3, `windDrag` 6, `windBoost` 1.8) a walker only stirred the field around them: too subtle to notice in passing. The wider, stronger wake sweeps visible streams across the wall and still settles smoothly, because it is drag toward the walker's speed, not a push (compared in the simulator, Dec 2026).
+- **Why the shape builds up slowly:** a larger shape (`gatherRadius` 1.0) draws material from further away; with `attack` 1.6 s it arrives calmly instead of as a burst.
+- **Why the delay before gathering:** people slow down and turn their heads while walking. Gathering only after 0.5 s of real standing keeps the wall calm for passers-by and makes the shape feel like an answer to *stopping*.
 - **Why speed over the floor, not just sideways:** someone walking straight toward the wall is moving, not standing, so they make no shape until they stop.
 - **Body sway** while standing is about 0.05 m/s, and the Kinect's joint noise about 1 cm. Both are well below `stillSpeed`; `velocitySmooth` (0.25 s) filters the noise before it becomes speed.
 - **The shape trails the person** a little (`follow` 0.15 s), so it never moves rigidly.

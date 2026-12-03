@@ -30,16 +30,16 @@ export const CFG = {
 
   // How people move the field (src/people.js computes this, the shader applies it)
   people: {
-    gatherRadius: 0.75,  // m on the wall: size of the shape that forms in front of a standing person
+    gatherRadius: 1.0,   // m on the wall: size of the shape that forms in front of a standing person
     gatherY: -0.1,       // m on the wall (0 = middle): height where it forms
     stillSpeed: 0.15,    // m/s over the floor: slower than this counts as standing (body sway is ~0.05)
     stillDelay: 0.5,     // s of standing before the material starts to gather
-    attack: 1.0,         // s to fully gather
+    attack: 1.6,         // s to fully gather: slow enough to read as calm, not a burst
     release: 2.5,        // s to dissolve after the person moves on or leaves
     walkMin: 0.25, walkFull: 0.9,   // m/s: wind starts / is full (walking is ~1.2)
-    windRadius: 1.3,     // m on the wall around the person (1.6× taller than wide)
-    windDrag: 6,         // 1/s: how fast particles near a walker take on their speed
-    windBoost: 1.8,      // particles near a walker move this many times the walker's speed (a visible gust)
+    windRadius: 1.8,     // m on the wall around the person (1.6× taller than wide)
+    windDrag: 8,         // 1/s: how fast particles near a walker take on their speed
+    windBoost: 2.6,      // particles near a walker move this many times the walker's speed: a wake you notice
     follow: 0.15,        // s: the shapes trail the person a little, never rigidly
     velocitySmooth: 0.25,   // s: smoothing of the Kinect's ~1 cm joint jitter before it becomes speed
   },
