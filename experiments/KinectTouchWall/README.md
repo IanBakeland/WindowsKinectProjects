@@ -22,5 +22,11 @@ Also included: buttons for full screen (F11) and hiding the panel (H), a separat
 - `src/MainWindow.cs`: the window, corner clicking in the colour image, the drawing and settings
 - `src/App.cs`: entry point
 - `LEESMIJ.txt`: setup and tuning notes (Dutch)
+- `tests/TouchDetectorTests.cs` + `test.bat`: self-check of TouchDetector on a simulated slanted wall (no Kinect needed)
 
-Tested with a simulated slanted wall and fingers; with a real Kinect the touch threshold may need tuning (the panel shows each finger's distance to the wall).
+## Status and limits
+
+Experiment, not part of the wall. It answers whether "touch the projection" could replace mid-air gestures.
+- `test.bat` checks the algorithm on a simulated slanted wall and finger (wall fit, hover vs. touch at 15 mm / 4 mm, lift-off, corner mapping). Written on a Mac without a C# compiler, so it has not been run yet: run it on Windows first.
+- With a real Kinect the touch threshold may need tuning; the panel shows each finger's distance to the wall. Depth noise grows with distance, so stay within 1.5 m.
+- Glossy or dark surfaces and direct sunlight disturb the depth image.

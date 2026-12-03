@@ -21,6 +21,13 @@ A test window for the Kinect v2 that shows everything the sensor and its SDK can
 ## Files
 
 - `src/MainWindow.cs`: the window, all readers and the drawing of each view
-- `src/FaceTracker.cs`: face tracking, loaded only when the face files are present
+- `src/FaceTracker.cs`: face tracking. `build.bat` compiles it in (`/define:FACE`) only when the SDK's face files are found; otherwise a stub is built and the checkbox does nothing
 - `src/App.cs`: entry point
 - `LEESMIJ.txt`: setup notes (Dutch)
+
+## Status and limits
+
+Research tool, kept as the record of which Kinect features were tested for the wall; not part of the installation.
+- Windows x64 + Kinect v2 only. C# 5 (built with the C# compiler that comes with Windows; see the root README for why).
+- The skeleton overlay is rebuilt from new WPF shapes (with a drop shadow on each label) every body frame. That is simple, but it gets slow with all overlays on; fine for a test tool, not a pattern to copy into the wall.
+- No automated tests: it is an interactive viewer, tested by hand with a Kinect.
