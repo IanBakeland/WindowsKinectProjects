@@ -46,13 +46,16 @@ addEventListener('keydown', e => {
 init().catch(err => {
   console.error(err);
   setMsg(`Could not start: ${err.message}`);
-  // Most likely the GPU (no WebGPU, driver reset): let main.js restart it, after 2 GPU failures with fewer particles.
-  setTimeout(() => triggerWatchdogRecovery(`gpu-init-failed:${err.message}`), 3000);
+  // Most likely the GPU (driver reset): let main.js restart it, after 2 GPU failures with fewer particles.
+  // A WebGPU start that fails gets a different reason, so main.js restarts on WebGL2 instead.
+  const reason = backend === 'webgpu' ? 'webgpu-init-failed' : 'gpu-init-failed';
+  setTimeout(() => triggerWatchdogRecovery(`${reason}:${err.message}`), 3000);
 });
 
 // WebGPU when the GPU really has it, otherwise the WebGL2 version of the same field. Older GPUs (an Intel
 // HD 4000 has no Direct3D 12 or Vulkan driver) get no WebGPU adapter, or only Chromium's CPU fallback,
 // which is far too slow. ?gl=webgl (main.js: --webgl) forces WebGL2, to test that path anywhere.
+let backend = null;
 async function pickBackend() {
   if (params.get('gl') === 'webgl' || !navigator.gpu) return 'webgl';
   try {
@@ -67,7 +70,7 @@ async function init() {
   // import only the chosen one: each loads its own three.js build
   const [photos, { createParticles }] = await Promise.all([
     loadPhotos(CFG.photoSize),
-    pickBackend().then(b => import(b === 'webgpu' ? './particles.js' : './particles-webgl.js')),
+    pickBackend().then(b => import((backend = b) === 'webgpu' ? './particles.js' : './particles-webgl.js')),
   ]);
   const field = await createParticles({
     canvas, photos,

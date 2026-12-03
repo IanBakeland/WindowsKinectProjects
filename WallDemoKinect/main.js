@@ -86,6 +86,7 @@ const watchdogState = {
   consecutiveGpuFailures: 0,
   // --points=250000 for a slower GPU (measured: 400k ≈ 33 fps on an Apple M4, 150k ≈ 44 fps)
   particles: Number((process.argv.find(a => a.startsWith('--points=')) || '').slice(9)) || 400000,
+  forceWebgl: process.argv.includes('--webgl') || !!require('./package.json').forceWebgl,
 };
 
 function logWatchdog(level, msg, meta = {}) {
@@ -100,7 +101,7 @@ function buildAppUrl() {
   params.set('restarts', String(watchdogState.restartCount));
   if (process.argv.includes('--kinect-sim')) params.set('kinect', 'sim');   // simulated people, to test without a Kinect
   // WebGL2 field even where WebGPU works; the dist:win:webgl build bakes forceWebgl into package.json
-  if (process.argv.includes('--webgl') || require('./package.json').forceWebgl) params.set('gl', 'webgl');
+  if (watchdogState.forceWebgl) params.set('gl', 'webgl');
   return `app://bundle/index.html?${params.toString()}`;
 }
 
@@ -192,7 +193,12 @@ function triggerSeamlessRestart(reason = 'unknown') {
   watchdogState.lastRestartAt = now;
   watchdogState.restartCount += 1;
 
-  if (reason.includes('gpu')) {   // gpu-init-failed, webgpu-device-lost, gpu-process-gone
+  // WebGPU was offered but could not start the field: use WebGL2 until the app restarts
+  if (reason.startsWith('webgpu-init-failed') && !watchdogState.forceWebgl) {
+    watchdogState.forceWebgl = true;
+    logWatchdog('warn', 'WebGPU failed to start, falling back to WebGL2');
+  }
+  if (reason.includes('gpu')) {   // (webgpu-)gpu-init-failed, webgpu-device-lost, gpu-process-gone
     watchdogState.consecutiveGpuFailures += 1;
     if (watchdogState.consecutiveGpuFailures >= WATCHDOG_CFG.maxHighResFailures && watchdogState.particles > 150000) {
       watchdogState.particles = 150000;
