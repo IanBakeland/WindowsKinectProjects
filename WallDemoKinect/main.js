@@ -17,7 +17,6 @@ app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
-app.commandLine.appendSwitch('js-flags', '--expose-gc');
 
 // Register custom privileged scheme so ES Modules, ImportMaps, Fetch API,
 // WebAssembly streaming (MediaPipe), and Camera (getUserMedia) work 100% offline
@@ -77,7 +76,6 @@ const watchdogState = {
   consecutiveGpuFailures: 0,
   particleSize: 448,
   theme: 'dark',
-  lastFps: 60,
 };
 
 function logWatchdog(level, msg, meta = {}) {
@@ -154,6 +152,11 @@ function createWallWindow({ showImmediately = false, bounds = null, isFullScreen
   });
 
   win.on('closed', () => {
+    // The visible window was closed on purpose (X button, Alt+F4, Cmd+W): quit. Without this the watchdog
+    // loop would see "no active window" and open a new one, so on Windows the app could only be stopped via
+    // Task Manager. Watchdog swaps are not affected: they make the new window active before destroying the
+    // old one, and a crashed renderer leaves its window open.
+    if (win === activeWindow && !isQuitting) app.quit();
     if (win === activeWindow) activeWindow = null;
     if (win === replacementWindow) replacementWindow = null;
   });
@@ -291,7 +294,6 @@ ipcMain.on('watchdog:heartbeat', (event, payload = {}) => {
   if (senderWin === activeWindow) {
     watchdogState.lastHeartbeat = Date.now();
     watchdogState.firstFrameReceived = true;
-    if (typeof payload.fps === 'number') watchdogState.lastFps = payload.fps;
     if (payload.theme) {
       watchdogState.theme = payload.theme;
       if (!activeWindow.isDestroyed()) {
