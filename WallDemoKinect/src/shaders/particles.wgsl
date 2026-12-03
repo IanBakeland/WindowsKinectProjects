@@ -220,7 +220,7 @@ fn particleStep(
 		let dvec = pos3.xy - T.xy;
 		let dl = length(dvec);
 		// mostly nearby particles join, smooth falloff, no boundary
-		let join = 0.02 + 0.75 * exp(-(dl * dl) / (2.2 * R * 2.2 * R));
+		let join = 0.02 + 0.9 * exp(-(dl * dl) / (2.2 * R * 2.2 * R));
 		if (rnd(id, 50u + ku, seed) < join) {
 			let delay = rnd(id, 40u + ku, seed) * 0.5;
 			let e = smoothstep(delay, delay + 0.5, se);
@@ -256,8 +256,8 @@ fn particleStep(
 		} else {
 			// the rest of the web makes a little room and dims behind the shape
 			let fall = exp(-(dl * dl) / (1.6 * R * 1.6 * R)) * se;
-			pos3 = vec3f(pos3.xy + normalize(dvec + 1e-5) * fall * R * 0.06, pos3.z);
-			alpha *= 1.0 - 0.45 * fall;
+			pos3 = vec3f(pos3.xy + normalize(dvec + 1e-5) * fall * R * 0.15, pos3.z);
+			alpha *= 1.0 - 0.7 * fall;
 		}
 	}
 
@@ -270,7 +270,7 @@ fn particleStep(
 	col *= mix(1.0, min(fs.r, 1.12), shadeAmt);
 	pos3.z += (fs.g - 0.45) * depth * 0.25;   // folds stand out in depth
 	// the sphere sprite darkens every point a little; lift the gathered shape
-	col *= mix(1.0, 1.18, formE);
+	col *= mix(1.0, 1.3, formE);
 
 	// keep every particle on its own spot in the image while it moves in depth
 	// (scale x/y along the camera ray), so photos stay sharp

@@ -42,8 +42,8 @@ People are tracked as **one point each** (the Kinect's *SpineMid* joint) on the 
 
 | What a person does | What the wall does | Values (`CFG.people`) |
 | :--- | :--- | :--- |
-| **Walks past** | **Wind**: particles around the person are dragged toward the person's speed, with a little gusty swirl. The spring that holds every particle pulls it back afterwards, so a walker leaves a wake that settles in 1–2 s. | wind starts at `walkMin` 0.25 m/s, full at `walkFull` 0.9 m/s; field `windRadius` 0.9 m (1.6× taller than wide, like a person); `windDrag` 2.5 /s |
-| **Stands still** | **Gather**: after a moment, the material of the form behind the person assembles into a dense shape in front of them: a few merged lobes, with loose particles floating around it. The photo reads clearly in it. | standing = slower than `stillSpeed` 0.15 m/s for `stillDelay` 0.8 s; builds up in `attack` 1.5 s; shape `gatherRadius` 0.55 m at height `gatherY` −0.1 m |
+| **Walks past** | **Wind**: particles around the person are dragged toward the person's speed, with a little gusty swirl. The spring that holds every particle pulls it back afterwards, so a walker leaves a wake that settles in 1–2 s. | wind starts at `walkMin` 0.25 m/s, full at `walkFull` 0.9 m/s; field `windRadius` 1.3 m (1.6× taller than wide, like a person); `windDrag` 6 /s; `windBoost` 1.8× the walker's speed |
+| **Stands still** | **Gather**: after a moment, the material of the form behind the person assembles into a dense shape in front of them: a few merged lobes, with loose particles floating around it. The photo reads clearly in it. | standing = slower than `stillSpeed` 0.15 m/s for `stillDelay` 0.5 s; builds up in `attack` 1.0 s; shape `gatherRadius` 0.75 m at height `gatherY` −0.1 m |
 | **Walks on or leaves** | The shape dissolves back into the flow. | `release` 2.5 s |
 
 - **Why the delay before gathering:** people slow down and turn their heads while walking. Gathering only after 0.8 s of real standing keeps the wall calm for passers-by and makes the shape feel like an answer to *stopping*.

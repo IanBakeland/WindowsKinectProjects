@@ -99,7 +99,8 @@ function buildAppUrl() {
   params.set('points', String(watchdogState.particles));
   params.set('restarts', String(watchdogState.restartCount));
   if (process.argv.includes('--kinect-sim')) params.set('kinect', 'sim');   // simulated people, to test without a Kinect
-  if (process.argv.includes('--webgl')) params.set('gl', 'webgl');           // WebGL2 field even where WebGPU works
+  // WebGL2 field even where WebGPU works; the dist:win:webgl build bakes forceWebgl into package.json
+  if (process.argv.includes('--webgl') || require('./package.json').forceWebgl) params.set('gl', 'webgl');
   return `app://bundle/index.html?${params.toString()}`;
 }
 

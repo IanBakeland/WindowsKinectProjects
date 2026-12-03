@@ -145,7 +145,7 @@ export async function createParticles({ canvas, photos: pixels, onDeviceLost }) 
       const c = (k % 4) * 4;
       const g = (k < 4 ? u.gatherA : u.gatherB).value.elements, wd = (k < 4 ? u.windA : u.windB).value.elements;
       g[c] = s.x; g[c + 1] = s.y; g[c + 2] = s.gather; g[c + 3] = p.gatherRadius;
-      wd[c] = s.vx; wd[c + 1] = 0; wd[c + 2] = s.wind; wd[c + 3] = p.windRadius;
+      wd[c] = s.vx * p.windBoost; wd[c + 1] = 0; wd[c + 2] = s.wind; wd[c + 3] = p.windRadius;
     });
     uGrade.value.set(f.vibrance, f.contrast, f.warmth, f.exposure);
     restart = false;

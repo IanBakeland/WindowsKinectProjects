@@ -349,7 +349,7 @@ void main() {
 
 		vec2 dvec = pos3.xy - T.xy;
 		float dl = length(dvec);
-		float join = 0.02 + 0.75 * exp(-(dl * dl) / (2.2 * R * 2.2 * R));
+		float join = 0.02 + 0.9 * exp(-(dl * dl) / (2.2 * R * 2.2 * R));
 		if (rnd(id, 50u + ku, seed) < join) {
 			float delay = rnd(id, 40u + ku, seed) * 0.5;
 			float e = smoothstep(delay, delay + 0.5, se);
@@ -383,8 +383,8 @@ void main() {
 			size = mix(size, targetSize, e);
 		} else {
 			float fall = exp(-(dl * dl) / (1.6 * R * 1.6 * R)) * se;
-			pos3 = vec3(pos3.xy + normalize(dvec + 1e-5) * fall * R * 0.06, pos3.z);
-			alpha *= 1.0 - 0.45 * fall;
+			pos3 = vec3(pos3.xy + normalize(dvec + 1e-5) * fall * R * 0.15, pos3.z);
+			alpha *= 1.0 - 0.7 * fall;
 		}
 	}
 
@@ -393,7 +393,7 @@ void main() {
 	float shadeAmt = vol.w * (1.0 - 0.45 * formE);
 	col *= mix(1.0, min(fs.r, 1.12), shadeAmt);
 	pos3.z += (fs.g - 0.45) * depth * 0.25;
-	col *= mix(1.0, 1.18, formE);
+	col *= mix(1.0, 1.3, formE);
 
 	float camD = max(vol.z, 1.0);
 	pos3 = vec3(pos3.xy * (camD - pos3.z) / camD, pos3.z);

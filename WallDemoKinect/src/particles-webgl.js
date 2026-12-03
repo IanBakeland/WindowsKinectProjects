@@ -163,7 +163,7 @@ export async function createParticles({ canvas, photos, onDeviceLost }) {
     // written in place, no allocation
     people.forEach((s, k) => {
       u.gathers.value[k].set(s.x, s.y, s.gather, p.gatherRadius);
-      u.winds.value[k].set(s.vx, 0, s.wind, p.windRadius);
+      u.winds.value[k].set(s.vx * p.windBoost, 0, s.wind, p.windRadius);
     });
     restart = false;
 
