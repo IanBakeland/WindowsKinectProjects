@@ -9,7 +9,9 @@ const os = require('os');
 const path = require('path');
 const electron = require('electron');
 
-const START_TIMEOUT_MS = 20000;   // generous: the first launch also compiles the shaders
+// generous: the throwaway profile has no shader cache, and on an old GPU (Intel HD 4000, WebGL2 through
+// Direct3D 11) the first compile alone takes ~15 s
+const START_TIMEOUT_MS = 45000;
 const RUN_AFTER_FIRST_FRAME_MS = 5000;
 
 const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'wall-smoke-'));
@@ -23,7 +25,9 @@ const finish = (ok, message) => {
   if (done) return;
   done = true;
   app.kill();
-  fs.rmSync(profile, { recursive: true, force: true });
+  // Windows: Electron's child processes keep the profile locked for a moment after the kill, so retry,
+  // and never let a leftover temp folder hide the test result
+  try { fs.rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); } catch (_) {}
   console.log(`${ok ? 'PASS' : 'FAIL'}: ${message}`);
   if (!ok) console.log(log);
   process.exitCode = ok ? 0 : 1;
