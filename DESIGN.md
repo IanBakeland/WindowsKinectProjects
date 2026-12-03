@@ -1,168 +1,121 @@
 # Design guidelines: Data Web
 
-How the *Data Web* wall looks, moves and responds, and how to change it without losing its identity. Every value below is taken from the code. The file named in each section is where the value lives.
+How the *Data Web* wall looks, moves and responds to people, and how to change it without losing its identity. Every value below is taken from the code; the file named in each section is where it lives.
+
+**Design reference.** The particle look comes from the TouchDesigner project `AW_materiaalmuur.9.toe`, through its web port *ThreeToTouchDesigner*. The shaders in `WallDemoKinect/src/shaders/` are simplified copies of that port. There is no Figma file. When this document and the TouchDesigner look disagree, the TouchDesigner look wins.
 
 ## 1. Concept in one sentence
 
-A calm, living cloud of material particles that **reacts to people's bodies** and slowly **remembers** what the crowd touched. The wall is the interface: there is no menu, no button and no instruction screen.
+A calm field of A@W product photos, made of 400,000 particles, that **moves with the people walking past** and **gathers the material in front of anyone who stops**. The wall is the interface: there is no menu, no button, no touch and no instruction screen.
 
 Design principles, in order of priority:
-1. **Calm by default, alive on contact.** Without visitors the web folds slowly. Movement and sound swell only where hands are.
-2. **The material is the hero.** Colour comes from the materials' categories. The UI stays neutral and small.
-3. **Works for everyone at once.** Up to 6 people (12 hands), at any height, without touching anything.
-4. **Never a blank screen.** A failure is handled out of sight (see the watchdog in README.md).
+1. **Material first.** The only colours on the wall come from the product photos. The particles show the material; they are not decoration.
+2. **Calm by default, alive when people pass.** Without visitors the forms drift slowly (periods of 30 s to 3 min). A walker leaves a wake; a person who stops gets a dense shape of material.
+3. **No learning needed.** Walking and standing are things everyone already does. Nobody has to raise a hand, make a gesture or know the wall is interactive.
+4. **Works for everyone at once.** Up to 6 people, at any height, including wheelchair users and children: only where you are on the floor counts.
+5. **Never a blank screen.** Failures are handled out of sight (watchdog, see README.md).
 
-## 2. Colour
+## 2. Visual principles
 
-### Palette: *Les Couleurs Le Corbusier*
+1. **Black is the canvas.** Pure black background (`#000`). There is only light where there is material.
+2. **Depth through light, not blur.** Depth shows as point size, fade and fold shading. Photos stay sharp at every depth, because points are scaled along the camera ray.
+3. **Soft edges everywhere.** Forms are gaussian clouds with dust at their edges. Gathered shapes have a noisy, evolving outline, and colours cross-fade (about 0.7 s).
+4. **One light, top-left.** The sprite spheres (`sprite.wgsl`) and the fabric folds (`folds.wgsl`) are lit from the top-left. Keep that consistent.
+5. **The photo stays readable.** Sideways turbulence is kept small and most movement goes into depth, so a photo mapped across a form can still be recognised.
 
-Chosen because it is the architectural colour system of reference, which fits a fair for architects. Values are in `src/palette.js` (`LC`). **They are estimates from photos.** Replace them with the official values when available and change nothing else.
+## 3. The image
 
-| Name | Hex | Role |
+The wall is 6 m wide in the field's own units (`CFG.field.wallWidth`); its height follows the screen's aspect ratio. The camera exactly fits that width (40° horizontal field of view).
+
+- **Forms** (`blobs` 5): large organic clouds, together holding 93 % of the particles. Each drifts on its own slow path, turns, breathes, tilts in depth, and shows one product photo mapped across it.
+- **Photo cycle** (`imageCycle` 20 s): each form moves on to another photo at its own moment. The new photo grows in as flowing regions (a slow noise "wipe"), never as a cut.
+- **Overlaps**: where forms meet, each particle picks a form by weight and mixes in 15 % of the second strongest, so photos flow into each other.
+- **Web**: the other 7 % of the particles drift across the whole wall in seven faint bands (`webAlpha` 0.1).
+- **Organic warp, edge dust, shimmer, 3D turbulence**: one shared, slowly evolving noise field bends all forms; particles beyond 1.2 sigma stream outward and fade.
+- **Folds**: ridged noise rendered into a 768 × 320 texture once per frame acts as fabric folds. Crests catch light, creases fall into shadow (`shading` 0.7).
+- **Sprites**: every particle is a tiny lit sphere (`pointSize` 2.4 px at 1280 px wide) multiplied by its colour.
+- **Grade**: vibrance 0.6 (lifts muted materials such as stone, linen and metal), soft S-curve contrast 0.25, warmth 0.04, exposure 0.1.
+
+## 4. Interaction: walking and standing
+
+People are tracked as **one point each** (the Kinect's *SpineMid* joint) on the floor. Their position across the room maps to a position across the wall (`CFG.kinect.width` 3.5 m of floor spans the whole wall). Height is ignored, so every visitor counts the same.
+
+| What a person does | What the wall does | Values (`CFG.people`) |
 | :--- | :--- | :--- |
-| noir d'ivoire 4320E | `#23232b` | text (light theme), particle shadows (light theme) |
-| blanc ivoire 4320B | `#ece6d3` | text (dark theme), background (light theme), Glass & Light (dark) |
-| rouge vermillon 31 | `#a8172a` | primary button, Textile & Acoustics |
-| rouge vermillon 59 | `#b71c25` | primary button hover |
-| ombre naturelle 31 | `#4a463f` | Stone & Ceramics (light) |
-| ombre naturelle claire | `#a39c94` | Stone & Ceramics (dark) |
-| orange vif | `#c4391c` | Wood |
-| bleu outremer foncé | `#1c2556` | Metal (light) |
-| bleu céruléen 31 | `#1f6a8e` | Metal (dark), Glass & Light (light) |
-| vert olive vif | `#8f8f1a` | Bio-based |
-| bleu outremer 59, terre d'ombre brûlée 59 | `#1f3fbf`, `#2e2826` | defined, currently unused |
+| **Walks past** | **Wind**: particles around the person are dragged toward the person's speed, with a little gusty swirl. The spring that holds every particle pulls it back afterwards, so a walker leaves a wake that settles in 1–2 s. | wind starts at `walkMin` 0.25 m/s, full at `walkFull` 0.9 m/s; field `windRadius` 0.9 m (1.6× taller than wide, like a person); `windDrag` 2.5 /s |
+| **Stands still** | **Gather**: after a moment, the material of the form behind the person assembles into a dense shape in front of them: a few merged lobes, with loose particles floating around it. The photo reads clearly in it. | standing = slower than `stillSpeed` 0.15 m/s for `stillDelay` 0.8 s; builds up in `attack` 1.5 s; shape `gatherRadius` 0.55 m at height `gatherY` −0.1 m |
+| **Walks on or leaves** | The shape dissolves back into the flow. | `release` 2.5 s |
 
-**Rule:** a colour belongs to a **material category** (`src/materials.js`, `colors: { light, dark }`). The same colour is used for its particles, its card label, its leader-line dot and its placeholder swatch. Do not introduce colours outside `LC` for content.
+- **Why the delay before gathering:** people slow down and turn their heads while walking. Gathering only after 0.8 s of real standing keeps the wall calm for passers-by and makes the shape feel like an answer to *stopping*.
+- **Why speed over the floor, not just sideways:** someone walking straight toward the wall is moving, not standing, so they make no shape until they stop.
+- **Body sway** while standing is about 0.05 m/s, and the Kinect's joint noise about 1 cm. Both are well below `stillSpeed`; `velocitySmooth` (0.25 s) filters the noise before it becomes speed.
+- **The shape trails the person** a little (`follow` 0.15 s), so it never moves rigidly.
+- **Mouse** (testing only): drag on the wall. Moving is wind, holding still is gather. It only counts while the button is held, so a cursor left on the wall screen never gathers material.
 
-### Themes (key **T**)
+## 5. Colour
 
-| | Dark: *noir d'ivoire* (default) | Light: *blanc ivoire* |
+| Role | Value | Where |
 | :--- | :--- | :--- |
-| Background | radial `#2c2c34` → `#1f1f26` → `#141418` | radial `#f4efe0` → `#ece6d3` → `#ddd5c0` |
-| Text | `#ece6d3` | `#23232b` |
-| Secondary text | `#9b968a` | `#7a6f67` |
-| Particle shadow / mix | `#18181e`, 0.2 | `#23232b`, 0.35 |
-| Particle highlight | `#f7f2e4` | `#f7f2e4` |
-| Brightness of lit side (`boost`) | 1.3 | 1.0 |
-| Overlay lines (ink) | `rgb(236,230,211)` | `rgb(35,35,43)` |
+| Background | `#000000` | `styles.css`, the renderer's clear colour, `main.js` window background (no flash while a window loads) |
+| Content | the 213 product photos (25 A@W categories) | `WallDemoKinect/photos/` |
+| Staff panel text | `#ece6d3` (blanc ivoire), stats `#c9c3b3`, secondary `#9b968a` | `styles.css` |
+| Staff panel background | `rgba(22,22,28,.6)` with an 8 px blur | `styles.css` |
+| Panel messages | `#e0894f` | `styles.css` |
+| Debug colours, one per person | `#4fc3f7 #ffb74d #81c784 #f06292 #ba68c8 #fff176` (mouse: white) | `src/overlay.js` |
 
-Dark is the default because A@W's identity is black and white, and a dark room makes the particles glow. The theme is chosen with `?theme=` or **T**, and survives restarts.
+**Rule:** never add colour to the particle field from outside the photos. The panel and the debug view are tools for staff, not part of the visitor's image.
 
-### Status and debug colours (not part of the visitor-facing design)
+C# test tools (WPF, `experiments/`): background `#15151A`, panel `#1E1E25`, text `#E8E6E0`, dim `#9A9892`, accent `#E05A4F`. KinectExplorer uses the same six person colours as the debug view.
 
-- Kinect debug view, one colour per tracked person: `#4fc3f7 #ffb74d #81c784 #f06292 #ba68c8 #fff176` (`src/overlay.js`). Silhouettes use these at 45 % brightness on `#18181e`.
-- Messages in the panel: `#a0461c`.
-- C# test tools (WPF), dark tool UI: background `#15151A`, panel `#1E1E25`, text `#E8E6E0`, dim `#9A9892`, accent `#E05A4F`. KinectExplorer uses the same six person colours as the wall's debug view.
+## 6. Typography
 
-### Contrast (WCAG 2.1, measured on the solid colours)
+- **UI font:** `ui-sans-serif, -apple-system, "Helvetica Neue", Arial, sans-serif`. No web fonts: works offline, loads instantly.
+- **Numbers, keys, debug labels:** `ui-monospace, Menlo, monospace`.
+- Panel title 13 px / 600; panel text 12 px, line-height 1.5; stats 11 px monospace (`white-space: pre` for aligned columns); debug labels 12–13 px.
+- There is **no text for visitors** on the wall. The panel is for staff and is hidden with **H** during the exhibition.
 
-| Pair | Ratio |
-| :--- | :--- |
-| Body text on background (both themes) | 13.1–13.6 : 1 |
-| Button text on rouge vermillon | 7.4 : 1 |
-| Card description (light / dark) | 9.6 / 8.2 : 1 |
-| Hint text (light / dark) | 3.9 / 5.6 : 1 |
-| Card meta line (light / dark) | 3.9 / 4.5 : 1 |
+## 7. Layout and spacing
 
-The hint and card meta line are below 4.5:1 in the light theme. That is acceptable for large, secondary text on a wall, but do not use these greys for anything essential.
+- Screen-edge margin: 16 px (panel, infrared view).
+- Radius: 10 px panel, 8 px infrared view, 4 px `<kbd>`.
+- Panel: top-left, 290 px wide, padding 14 × 16 px.
+- Infrared view (debug): bottom-right, 512 × 424 px (the Kinect's own resolution).
 
-## 3. Typography
+## 8. Debug view (D)
 
-- **UI font:** the system sans-serif stack `ui-sans-serif, -apple-system, "Helvetica Neue", Arial, sans-serif`. There are no web fonts, so it works offline and loads instantly.
-- **Numbers and keys:** `ui-monospace, Menlo, monospace` (stats, `<kbd>`, debug labels). The WPF tools use Consolas.
+For staff, to set up and calibrate the Kinect on site:
+- **Infrared view**, bottom-right: what the Kinect sees, as its infrared image (lighting in the hall does not matter: the Kinect lights the scene itself). Every tracked person gets a circle in their colour, an **arrow of their movement over the floor** (sideways is sideways; walking toward the sensor points down), their distance and speed, and `wind` or `gather`.
+- **On the wall**, per person: a ring with the gather radius that fills while the material gathers, and an **arrow of the wind** (1 m/s = 1 m on the wall).
+- The Kinect only sends the infrared image while the debug view is open.
 
-| Element | Size | Weight / style |
-| :--- | :--- | :--- |
-| Card title | 17 px | 600 |
-| Card description | 12.5 px, line-height 1.45 | 400 |
-| Card category label | 10 px | 600, uppercase, letter-spacing .08em, category colour |
-| Card meta (partner, "opened N×") | 11 px | 400 |
-| Panel title | 13 px | 600, letter-spacing .02em |
-| Panel text | 12 px, line-height 1.5 | 400 |
-| Stats | 11 px monospace | `white-space: pre` (aligned columns) |
-| Hint | 13 px | letter-spacing .03em |
-
-The sizes are deliberately small: the panel is for staff and is hidden (**H**) during the exhibition. The particles and cards carry the experience. **If the wall is viewed from 2 m or more, scale the card (`.card` width and font sizes together), not individual elements.**
-
-## 4. Layout and spacing
-
-- **Screen edge margin:** 16 px everywhere (panel, previews, card clamping).
-- **Radius:** 10 px for panel and cards, 8 px for previews, 7 px for buttons, 4 px for `<kbd>`.
-- **Panel:** top-left, 270 px wide, padding 14 × 16 px, translucent with `backdrop-filter: blur(8px)`.
-- **Card:** 280 px wide, 170 px image, body padding 12 / 14 / 14 px. It floats **40 px beside the hand**, on the right unless that would leave the screen, and is vertically centred on the hand and clamped to the 16 px margin.
-- **Hint:** centred, 26 px from the bottom.
-- **Debug previews:** bottom-right, 240 × 180 px (webcam) or 384 × 318 px (Kinect).
-
-## 5. Components
-
-| Component | Where | Behaviour |
-| :--- | :--- | :--- |
-| **Particle web** | `scene.js`, `shaders.js` | ~200k soft round points (65k on the fallback). Each material is a cluster, with filaments (25 % of particles) linking materials. Points are shaded by flow direction (fake volumetric light). Far points fade (fog from 9 to 13 units). |
-| **Hand ring** | `overlay.js` | Thin ring (1 px, ink at 18 % opacity) around every active hand. Radius 18 px when open, shrinking to 10 px as the hand closes. This is the only feedback that "the wall sees you". |
-| **Material card** | `cards.js`, `styles.css` | Image (or procedural swatch), category, name, description, partner, open count. One card per hand, so people can open cards side by side. |
-| **Leader line** | `overlay.js` | 1 px line (ink at 45 %) from the material to the card, with a 4 px dot in the category colour. |
-| **Info panel** | `index.html`, `app.js` | Staff-only status: fps, particles, hands, Kinect state, memory, sound, watchdog. Keys listed. |
-| **Hint** | `index.html` | One line that disappears after the first mouse movement. |
-| **Placeholder swatch** | `swatch.js` | Procedural texture per category (stone speckles, wood grain, brushed metal, weave, …), seeded per material, until real photos exist. |
-
-## 6. Interaction
-
-| Input | Moves the cloud | Opens a material |
-| :--- | :--- | :--- |
-| **Kinect** (up to 6 people) | raise a hand above the hip | close the hand (fist or "lasso"), or push it forward (from 0.38 m to 0.50 m in front of the shoulder). Mode: **G** |
-| **Webcam** (MediaPipe) | move a hand | pinch thumb and index finger |
-| **Mouse** | move | hold the button |
-
-- **Mapping (L):** *wall*: each hand appears where the person stands (3.2 m of floor spans the screen). *Personal*: each person's arm reach (0.55 × 0.45 m) spans the whole screen.
-- **Height:** vertical position is measured from each person's own shoulders, so children, tall people and wheelchair users reach the same area.
-- **Picking up particles:** particles within 1.3 units of a hand attach (in about 0.4 s) and follow it. After release they drift back over about 4 s.
-- **Opening:** the nearest material within 1.6 units opens. A card opens at 65 % closure and only closes below 35 % (hysteresis), so a half-closed hand does not flicker.
-- **Collective memory:** a material near a hand warms up. Its memory grows by 5 % per second of warmth, and opening it adds 15 %. Memory never fades by itself (reset: **R**). Remembered materials glow towards a brighter version of their colour, and their points grow up to 70 % larger.
-- **Mirror (M):** on by default, so moving right moves right on screen.
-
-## 7. Motion
+## 9. Motion
 
 | What | Value | Where |
 | :--- | :--- | :--- |
-| Idle folding | `fold` 1.1, `foldSpeed` 0.07: one slow fold takes tens of seconds | `config.js` |
-| Turbulence | curl noise, `flow` 0.4, `noiseSpeed` 0.05 | `config.js`, `shaders.js` |
-| Hand smoothing | 0.45 per 1/60 s, **frame-rate independent** (same feel at 30, 60 or 160 fps) | `hands.js` |
-| Card follows hand | 25 % of the distance per frame | `cards.js` |
-| Card fade | opacity 0.35 s | `styles.css` |
-| Hint fade | opacity 1.5 s | `styles.css` |
-| Physics step | capped at 1/30 s, so a hitch never causes a jump | `app.js` |
+| Form drift | 0.45 m, periods ~40–90 s | `config.js` `drift`, `particles.wgsl` `makeForm` |
+| Particle spring | 0.8–2.0 rad/s per particle, critically damped (`response` 1, `damping` 1) | `particles.wgsl` |
+| Colour changes | ~0.7 s, small changes almost instantly so photos stay sharp | `particles.wgsl` `COLOR_TIME` |
+| Gather / dissolve | 1.5 s / 2.5 s | `config.js` |
+| Physics step | at most 1/30 s per step; frame time capped at 0.1 s | `particles.wgsl`, `app.js` |
 
-All animation runs in the main loop (`requestAnimationFrame`) or in CSS transitions. There are no animation libraries. **Keep motion slow and continuous.** Fast flashes, bounces or shakes are against the concept.
+All motion is computed per frame on the GPU from time and the person slots. There are no animation libraries and no CSS animations on the wall. **Keep motion slow and continuous.** Flashes, bounces, shakes or anything that pops are against the concept.
 
-## 8. Sound
-
-Off by default (**S** or the button). The browser requires a user gesture first, and the hall may not want sound. Everything is generated live (`sound.js`):
-- an open D chord drone whose voices drift around the listener (HRTF 3D panning)
-- per hand, filtered noise that swells with movement, plus a soft tone for the nearest material
-- a bell, placed in space, when a card opens
-
-Each category has its own note in **D major pentatonic**, so any combination is consonant. Master volume: `CFG.volume` 0.6.
-
-## 9. Accessibility
+## 10. Accessibility
 
 What the design does:
-- **No touch, no precise pointing.** The whole arm, a fist or a push works, and the targets (1.6 units) are large.
-- **Reach relative to the body.** Height does not matter (see Interaction).
-- **Several people at once**, each with their own card.
-- **Information is not colour-only.** Cards carry the category name as text next to the colour.
-- **Sound is optional** and never carries information that the screen does not.
-- High contrast for primary text (see Contrast).
+- **No touch, no gesture, no precise pointing.** Walking and standing are enough.
+- **Height does not matter.** Only the floor position counts, so children, tall people and wheelchair users get the same response.
+- **Several people at once**, each with their own wake and their own shape.
+- **No sound and no text** that a visitor would need.
 
 Known gaps (not implemented):
-- `prefers-reduced-motion` is not respected. The web always moves.
-- The cards are not exposed to screen readers. The wall is a visual installation without keyboard navigation for visitors.
-- The light theme's secondary greys are below 4.5:1.
+- `prefers-reduced-motion` is not respected: the wall always moves. It is an ambient installation, not a page people have to read.
+- People who stand at the edge of the Kinect's view (beyond ~70° wide) are tracked later or not at all.
 
-## 10. Making changes
+## 11. Making changes
 
-- **Colours:** change `LC` in `src/palette.js` and the per-theme category colours in `src/materials.js`. Change UI greys in `styles.css`. Keep the dark-theme overrides under `body[data-theme="dark"]` next to their light counterpart.
-- **Materials:** edit `src/materials.js`. Changing the *number* of materials resets the saved memory (the count is compiled into the shader).
-- **Motion feel:** change `CFG` in `src/config.js`. Most values can be tried live first: `dataWeb.CFG.flow = 0.8` or `dataWeb.uniforms.uFlow.value = 0.8` in DevTools (Ctrl+Shift+I).
-- **Particle look:** `pointsVertexShader` / `pointsFragmentShader` in `src/shaders.js`. Test both themes. The look must also survive the 65k fallback.
-- **Layout of the web:** `src/scene.js` with a seeded random generator. Reordering random calls changes the whole layout.
-- **Checklist before committing a visual change:** both themes (**T**), the Kinect simulator with several people (`npm run start:kinect-sim`), a card near the right screen edge, and `npm test`.
+- **Feel of the interaction:** `CFG.people` in `src/config.js`. Try values live first in DevTools (Ctrl+Shift+I), e.g. `dataWeb.CFG.people.windDrag = 4`. Check with the simulator (`npm run start:kinect-sim`, **D**) and then on site with real people.
+- **Kinect placement:** `CFG.kinect.width` (metres of floor across the wall) and `CFG.kinect.mirror`. Calibrate on site: walk from one edge of the view to the other and check that your marker (D) follows you across the whole wall.
+- **The image:** `CFG.field` (the TouchDesigner parameters). Changing the shaders: `src/shaders/particles.wgsl` (keep the main function first in the file; `MAX_PEOPLE` must match `src/config.js`).
+- **Photos:** replace the JPGs and `photos/photos.csv` (`id,file,…`, sorted by id). Every photo becomes a 512 × 512 layer, about 1 MB of GPU memory each.
+- **Checklist before committing a visual change:** the simulator with several people walking and standing (**D** on), a gathered shape near the screen edge, a run at `--points=150000` (the GPU fallback), and `npm test`.

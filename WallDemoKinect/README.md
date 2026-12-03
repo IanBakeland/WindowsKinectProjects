@@ -1,10 +1,12 @@
 # WallDemoKinect: the Data Web wall
 
-The *Data Web* wall shows architectural materials as a living cloud of about 200,000 particles (Three.js, simulated on the GPU) that people move with their hands. It is packaged as an **Electron** app for Windows and macOS, with a watchdog that replaces the view without a blank screen if WebGL stalls or crashes.
+The *Data Web* wall is a field of 400,000 particles that form slowly drifting clouds of A@W product photos (three.js WebGPU, simulated on the GPU). A **Kinect v2** sees the people in front of it:
+- **walking past**, the particles move with them like wind;
+- **standing still**, the material in front of them gathers into one dense shape.
 
-With a **Kinect v2**, up to 6 people (12 hands) can play at once. A raised hand stirs the cloud; a fist, or pushing towards the screen, gathers the particles and opens the nearest material's card. The mouse and an ordinary webcam (MediaPipe hand tracking) work as fallbacks.
+It is packaged as an **Electron** app for Windows and macOS, with a watchdog that replaces the view without a blank screen if the GPU or the page fails. Without a Kinect, a simulator or the mouse stands in for people.
 
-Project overview, architecture and the reasons behind the choices: [../README.md](../README.md). Visual rules: [../DESIGN.md](../DESIGN.md).
+Project overview, architecture and the reasons behind the choices: [../README.md](../README.md). Look and interaction values: [../DESIGN.md](../DESIGN.md).
 
 ## Run
 
@@ -12,10 +14,10 @@ Project overview, architecture and the reasons behind the choices: [../README.md
 npm install
 npm start                  # with the Kinect (Windows: the app starts kinect-bridge/bin/KinectBridge.exe itself)
 npm run start:kinect-sim   # simulated people, no Kinect needed (any OS)
-npm test                   # smoke test (opens a window for a few seconds)
+npm test                   # wind/gather logic test + smoke test (opens a window for a few seconds)
 ```
 
-On the Windows PC with the Kinect, build the bridge once first: double-click `kinect-bridge\build.bat` (needs the [Kinect for Windows SDK 2.0](https://www.microsoft.com/en-us/download/details.aspx?id=44561); no Visual Studio needed).
+On the Windows PC with the Kinect, build the bridge once first: double-click `kinect-bridge\build.bat` (needs the [Kinect for Windows SDK 2.0](https://www.microsoft.com/en-us/download/details.aspx?id=44561); no Visual Studio needed). The PC also needs a GPU with WebGPU (DirectX 12).
 
 | Flag | Effect |
 | :--- | :--- |
@@ -23,50 +25,47 @@ On the Windows PC with the Kinect, build the bridge once first: double-click `ki
 | `--kinect-host=<ip>` | use a bridge on another PC (also the `KINECT_HOST` environment variable) |
 | `--kinect-port=<port>` | bridge port (default 8181) |
 | `--no-kinect` | do not start or connect to the bridge |
+| `--points=<n>` | number of particles (default 400000); lower it for a slower GPU |
 
-The page also runs in a plain browser for design work. URL parameters: `?n=256` (fewer particles), `?theme=light`, `?kinect=sim|off|ws://host:8181`. Without Electron there is no watchdog layer 2/3 and no automatic bridge start.
+The page also runs in a browser with WebGPU (Chrome) for design work, served from this folder by any static server. URL parameters: `?points=150000`, `?kinect=sim|ws://host:8181`. Without Electron there is no watchdog layer 2/3 and no automatic bridge start.
 
 ## Controls
 
 | Input | What happens |
 | :--- | :--- |
-| Raise a hand (above the hip) | the hand stirs the cloud; hanging hands do not count, so passers-by do not disturb it |
-| Fist (or "lasso", two fingers) | particles gather around the hand and the nearest material's card opens |
-| Push a hand towards the screen | the same as a fist; works at a distance, where the Kinect sees fists less well |
-| Webcam pinch / mouse button held | open the nearest material |
-| **F** / **F11** | full screen (**Esc** leaves it) |
+| Walk past the Kinect | wind: the particles around you move with you |
+| Stand still (about a second) | gather: the material in front of you forms a dense shape; it dissolves when you walk on |
+| Drag with the mouse | acts as one more person: moving is wind, holding still is gather (only while the button is held) |
+| **D** | debug view: the Kinect's infrared image with a movement arrow per person, gather rings and wind arrows on the wall |
 | **H** | hide / show the info panel |
-| **T** | dark (*noir d'ivoire*) / light (*blanc ivoire*) theme |
-| **S** | spatial sound on / off |
-| **C** | webcam hand tracking on / off |
-| **K** | Kinect on / off |
+| **F** / **F11** | full screen (**Esc** leaves it) |
 | **Shift+K** | Kinect simulator on / off |
-| **L** | Kinect mapping: *wall* (your hands appear where you stand) / *personal* (each person steers the whole screen) |
-| **G** | Kinect grab: fist + push / fist only / push only |
-| **D** | debug view: webcam image, or what the Kinect sees (silhouettes, skeletons, hand states, sound direction, face, floor) |
-| **M** | mirror the input |
-| **R** | reset the collective memory |
 | **Shift+W** | simulate a frozen render loop (tests the watchdog) |
 
-The theme, mirror, debug view, panel visibility, webcam and Kinect settings, and the collective memory survive restarts.
+The debug view, panel visibility and simulator survive watchdog restarts.
 
 ## Settings
 
-All tuning values are in [`src/config.js`](src/config.js) (`CFG`): particle count, fluid behaviour, hand radius, smoothing, and the Kinect zone (`CFG.kinect.wallWidth`, `reachW`, `reachH`, `pushStart`, `pushFull`). Most can be tried live in DevTools (Ctrl+Shift+I): `dataWeb.CFG.kinect.wallWidth = 4`, `dataWeb.uniforms.uFlow.value = 0.8`.
+All tuning values are in [`src/config.js`](src/config.js) (`CFG`):
+- `CFG.field`: the image (the TouchDesigner parameters: forms, warp, turbulence, point size, grade).
+- `CFG.people`: when someone counts as walking or standing, and how strong and wide wind and gather are. See DESIGN.md §4.
+- `CFG.kinect.width`: metres of floor that span the whole wall; `CFG.kinect.mirror` flips left and right.
 
-The materials are placeholders in [`src/materials.js`](src/materials.js). Each item is `[name, description, optional image URL]`; without an image a procedural swatch is drawn.
+All can be changed live in DevTools (Ctrl+Shift+I): `dataWeb.CFG.kinect.width = 4`, `dataWeb.CFG.people.windDrag = 4`, `dataWeb.CFG.field.blobs = 3`. Only the particle count needs a restart (`--points`).
+
+The photos are in [`photos/`](photos) with `photos.csv` (`id,file,…`); `src/photos.js` packs them into one 512 × 512 texture array.
 
 ## Kinect
 
-- **Hardware:** Windows 10/11 on Intel or AMD, USB 3.0 (no hub), DirectX 11 GPU, Kinect v2 with the *Kinect Adapter for Windows*. It does not work on a Mac, in a virtual machine or on Windows on ARM, so there is no ARM installer.
-- **Check:** SDK Browser v2.0 → *Kinect Configuration Verifier*. Then start the app and press **D**: the panel's `kinect` line shows how many people and hands are tracked.
-- **Kinect on another PC** (for example the wall on a Mac): on the Windows PC with the Kinect run `kinect-bridge\start-bridge-for-other-computer.bat` (it shows the IP address). Then start the app with `--kinect-host=<that IP>`, e.g. `open -a "Data Web Wall Demo" --args --kinect-host=192.168.1.20`.
-- **Face tracking** only works when `Microsoft.Kinect.Face.dll`, `Kinect20.Face.dll` and the `NuiDatabase` folder are next to `KinectBridge.exe`. `build.bat` copies them from the SDK. Everything else works without them.
+- **Hardware:** Windows 10/11 on Intel or AMD, USB 3.0 (no hub), DirectX 11 GPU, Kinect v2 with the *Kinect Adapter for Windows*. It does not work on a Mac, in a virtual machine or on Windows on ARM.
+- **Check:** SDK Browser v2.0 → *Kinect Configuration Verifier*. Then start the app and press **D**: you should see the infrared image and a circle on every person.
+- **Calibrate:** walk from one edge of the Kinect's view to the other with **D** on. Your marker on the wall (label and arrow) should cross the whole wall; if not, change `CFG.kinect.width`. If it moves the wrong way, set `CFG.kinect.mirror = true`. If a shape forms too high or low, change `CFG.people.gatherY`.
+- **Kinect on another PC** (for example the wall on a Mac): on the Windows PC run `kinect-bridge\start-bridge-for-other-computer.bat` (it shows the IP address), then start the app with `--kinect-host=<that IP>`, e.g. `open -a "Data Web Wall Demo" --args --kinect-host=192.168.1.20`.
 - **Failure handling:**
   - Sensor unplugged: the panel shows "no Kinect plugged in", and replugging works without a restart.
   - SDK missing: "Kinect runtime missing".
   - Bridge crashed: `main.js` restarts it.
-  - In all three cases the mouse and webcam keep working.
+  - In all three cases the particles keep moving and the mouse keeps working.
 
 ### Bridge messages
 
@@ -95,19 +94,19 @@ The page sends one command: `{"cmd":"preview","on":true|false}`.
 
 | Layer | Where | Detects | Action |
 | :--- | :--- | :--- | :--- |
-| 1 | `src/watchdog.js` (checks every second) | WebGL context lost or not created, GPU simulation failed, no frame for 3.5 s, under 3 fps for 8 s, JS heap above 88 % | saves the state to localStorage every second, asks `main.js` for a restart |
-| 2 | `main.js` (checks every 1.5 s) | no heartbeat for 6.5 s, `render-process-gone`, `unresponsive`, failed load, GPU process gone | starts layer 3. After 2 consecutive GPU failures it drops from n=448 (200k particles) to n=256 (65k) |
+| 1 | `src/watchdog.js` (checks every second, from the first frame on) | WebGPU device lost or the field failed to start, no frame for 3.5 s, under 3 fps for 8 s, JS heap above 88 % | saves the state to localStorage every second, asks `main.js` for a restart |
+| 2 | `main.js` (checks every 1.5 s) | no heartbeat for 6.5 s, `render-process-gone`, `unresponsive`, failed load, GPU process gone | starts layer 3. After 2 consecutive GPU failures it drops from 400k to 150k particles |
 | 3 | `main.js` + `preload.js` | (restart requested) | Prepares a hidden window at the same position and full-screen state. The new window restores the saved state and reports its first rendered frames, then it is shown on top and the old window is closed. The old window keeps showing its last image until then. |
 
 Also in `main.js`:
 - The display is kept awake (`powerSaveBlocker`).
 - Background throttling is disabled.
-- The webcam permission is granted without a pop-up.
+- The page gets no camera, microphone or other permissions (only full screen).
 - Closing the window on purpose quits the app.
 
-Test it with **Shift+W**, or in DevTools with `dataWeb.simulateCrash('freeze')` or `dataWeb.simulateCrash('context-lost')`. The panel then shows `watchdog  active (1× recovered)`.
+Test it with **Shift+W**, or `dataWeb.simulateCrash()` in DevTools. The panel then shows `watchdog  active (1× recovered)`.
 
-The saved state lives in localStorage under `aaw_wall_watchdog_state_v1`. It holds memory and open counts per material, the theme, mirror, debug view, panel, webcam and Kinect settings (the restart count travels in the window URL). Memory is only restored when the number of materials is unchanged.
+The saved state lives in localStorage under `aaw_wall_state_v2`: the moment in the flow (so the new window continues the same motion), debug view, panel and simulator. The restart count travels in the window URL. The old `aaw_wall_watchdog_state_v1` (memory of the previous material web) is removed on start.
 
 ## Build installers
 
@@ -120,5 +119,4 @@ Output: `dist/`.
 
 ## Third-party code in `vendor/`
 
-- [Three.js](https://github.com/mrdoob/three.js) 0.160.0, MIT License
-- [MediaPipe Tasks Vision](https://github.com/google-ai-edge/mediapipe) 0.10.14 and the hand landmarker model, Apache License 2.0
+- [Three.js](https://github.com/mrdoob/three.js) r187 (`three.webgpu.js`, `three.tsl.js`, `three.core.js`), MIT License
