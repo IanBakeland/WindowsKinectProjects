@@ -10,6 +10,10 @@
     <KinectAssembly Condition="'$(KinectAssembly)' == ''">$(KINECTSDK20_DIR)Assemblies\Microsoft.Kinect.dll</KinectAssembly>
   </PropertyGroup>
   <ItemGroup>
+    <!-- the self-check has its own Main and is built separately by test.bat -->
+    <Compile Remove="tests\**" />
+  </ItemGroup>
+  <ItemGroup>
     <Reference Include="PresentationFramework" />
     <Reference Include="PresentationCore" />
     <Reference Include="WindowsBase" />
