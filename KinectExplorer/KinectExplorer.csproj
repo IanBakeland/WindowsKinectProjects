@@ -1,0 +1,32 @@
+<!-- Optional: open this in Visual Studio 2022 (or run "dotnet build"). build.bat does the same without Visual Studio. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>5</LangVersion>
+    <PlatformTarget>x64</PlatformTarget>
+    <RootNamespace>KinectExplorer</RootNamespace>
+    <AssemblyName>KinectExplorer</AssemblyName>
+    <KinectDir Condition="'$(KinectDir)' == ''">$(KINECTSDK20_DIR)</KinectDir>
+    <KinectAssembly Condition="'$(KinectAssembly)' == ''">$(KinectDir)Assemblies\Microsoft.Kinect.dll</KinectAssembly>
+    <KinectFaceDir Condition="'$(KinectFaceDir)' == ''">$(KinectDir)Redist\Face\x64\</KinectFaceDir>
+    <HasFace Condition="Exists('$(KinectFaceDir)Microsoft.Kinect.Face.dll')">true</HasFace>
+    <DefineConstants Condition="'$(HasFace)' == 'true'">$(DefineConstants);FACE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="PresentationFramework" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="Microsoft.Kinect">
+      <HintPath>$(KinectAssembly)</HintPath>
+    </Reference>
+  </ItemGroup>
+  <ItemGroup Condition="'$(HasFace)' == 'true'">
+    <Reference Include="Microsoft.Kinect.Face">
+      <HintPath>$(KinectFaceDir)Microsoft.Kinect.Face.dll</HintPath>
+    </Reference>
+    <None Include="$(KinectFaceDir)*.dll" Link="%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+    <None Include="$(KinectFaceDir)NuiDatabase\**\*" Link="NuiDatabase\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" Visible="false" />
+  </ItemGroup>
+</Project>

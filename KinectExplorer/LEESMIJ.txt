@@ -1,0 +1,77 @@
+KINECT V2 EXPLORER
+==================
+Een testprogramma voor de Kinect v2 (Xbox One) op Windows. Het toont alles wat de
+Kinect kan, met vinkjes om elk onderdeel aan of uit te zetten. Nog niets van onze
+eigen demo's.
+
+
+1. EENMALIG OP DE WINDOWS-PC
+---------------------------
+1. Installeer het "Kinect for Windows SDK 2.0" (gratis, Microsoft Download Center).
+   Herstart daarna de computer.
+2. Sluit de Kinect aan met de "Kinect Adapter for Windows": stroom in het stopcontact,
+   USB rechtstreeks in een blauwe USB 3-poort (geen hub).
+3. Open "SDK Browser v2.0" (startmenu) en start de "Kinect Configuration Verifier".
+   Alles moet groen of geel zijn. Rood bij USB = andere poort proberen.
+4. Zet in Energiebeheer "USB selectief onderbreken" uit, anders valt de Kinect soms weg.
+
+
+2. HET PROGRAMMA BOUWEN EN STARTEN
+----------------------------------
+1. Zet deze map KinectExplorer ergens op de pc, bijvoorbeeld op het bureaublad.
+2. Dubbelklik build.bat. Dat bouwt het programma met de compiler die al in Windows
+   zit; Visual Studio is niet nodig. Het duurt een paar seconden.
+3. Dubbelklik start.bat.
+
+Werkt build.bat niet, stuur dan de foutmelding uit het zwarte venster door.
+(Met Visual Studio 2022 kan je ook KinectExplorer.csproj openen en op Start klikken.)
+
+
+3. WAT JE KAN TESTEN
+--------------------
+BEELD (kies er een)
+- Kleur: de gewone camera, 1920 x 1080. Bij weinig licht zakt die naar 15 fps.
+- Diepte: afstand per pixel, 512 x 424. Rood = dichtbij, blauw = ver.
+  Paars = geen meting (te dichtbij, te ver, glanzend of heel donker materiaal).
+  Met de schuifjes kies je welk afstandsbereik je ziet.
+- Infrarood: werkt ook in het donker. Schuif "Infrarood helderheid" bij.
+- Infrarood, lange belichting: minder ruis, iets trager.
+- Lichaamsindex: elke persoon in een eigen kleur (tot 6 personen).
+- Groen scherm: enkel de personen uit het kleurbeeld geknipt.
+- Geen beeld: alleen het skelet, het lichtste voor de computer.
+- Spiegelen: links en rechts omdraaien.
+
+BOVENOP HET BEELD (vinkjes)
+- Skelet: 25 gewrichten per persoon. Volle lijn = zeker, stippellijn = geschat.
+- Namen van de gewrichten.
+- Handen: open (groen), dicht (rood), lasso = twee vingers (blauw).
+- Handstatus als tekst, met hoe zeker de Kinect is.
+- Richting van de gewrichten: kleine assen (rood/groen/blauw) per gewricht.
+- Leunen: pijl vanaf de schouders als iemand voorover, achterover of opzij leunt.
+- Waarschuwing als iemand buiten beeld valt: rode balk aan die kant.
+- Gezicht: kader en 5 punten (ogen, neus, mondhoeken). Werkt het best met licht.
+- Geluidsrichting: witte lijn vanaf onderaan naar waar het geluid vandaan komt,
+  en een ring rond het hoofd van wie spreekt. Klap eens links en eens rechts om
+  te zien welke kant positief is.
+
+RECHTS IN HET PANEEL
+- Status: verbonden of niet, beelden per seconde per stroom, en of de Kinect de
+  vloer ziet (dan ook hoe hoog en hoe schuin de camera hangt).
+- Personen: afstand, handen, leunen, of iemand buiten beeld valt.
+- Gewrichten: alle 25 coordinaten van de eerste persoon, in meter vanuit de Kinect.
+- Gezicht: hoofdrichting (knikken, draaien, kantelen), lachen, bril, ogen dicht,
+  mond open of bewegend, kijkt weg of naar de Kinect.
+- Geluid: richting, zekerheid, volume en wie er spreekt.
+- Screenshot naar het bureaublad.
+- Gewrichten opslaan als CSV in de map Documenten, om later te bekijken.
+
+
+4. GOED OM TE WETEN
+-------------------
+- Beste afstand: 1 tot 4 meter. Dichterbij dan 0,5 m meet de Kinect niets.
+- Het skelet werkt het best als de Kinect mensen van voren ziet, op ongeveer
+  1 tot 1,5 m hoogte. Recht van boven herkent hij geen skelet, wel diepte.
+- Spiegels en glas weerkaatsen het infrarood: test dit, want de gang heeft spiegels.
+- Twee Kinects naast elkaar kunnen elkaar storen.
+- Niet in een virtuele machine en niet op Windows voor ARM: de driver werkt alleen
+  op een gewone Intel- of AMD-pc.

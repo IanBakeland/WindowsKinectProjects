@@ -1,0 +1,19 @@
+<!-- Optional: open this in Visual Studio 2022 (or run "dotnet build"). build.bat does the same without Visual Studio. -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>5</LangVersion>
+    <PlatformTarget>x64</PlatformTarget>
+    <RootNamespace>KinectTouchWall</RootNamespace>
+    <AssemblyName>KinectTouchWall</AssemblyName>
+    <KinectAssembly Condition="'$(KinectAssembly)' == ''">$(KINECTSDK20_DIR)Assemblies\Microsoft.Kinect.dll</KinectAssembly>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="PresentationFramework" />
+    <Reference Include="PresentationCore" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="System.Xaml" />
+    <Reference Include="Microsoft.Kinect"><HintPath>$(KinectAssembly)</HintPath></Reference>
+  </ItemGroup>
+</Project>

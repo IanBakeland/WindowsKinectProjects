@@ -1,0 +1,73 @@
+KINECT TOUCH WALL (WINDOWS)
+===========================
+Tekenen met je vingers op een muur of tafel, gezien door de Kinect v2. Om te
+testen hoe goed "aanraken" werkt met een dieptecamera. Geen skelet nodig: de
+Kinect kijkt alleen hoe ver je vinger van het oppervlak is.
+
+
+1. BOUWEN EN STARTEN (zoals de KinectExplorer)
+---------------------------------------------
+1. Pak de zip uit (rechtsklik > Eigenschappen > "Blokkering opheffen", daarna
+   "Alles uitpakken").
+2. Dubbelklik build.bat (eenmalig). Daarna start.bat.
+   Het Kinect SDK 2.0 moet geinstalleerd zijn, zoals voor de KinectExplorer.
+
+
+2. OPSTELLEN
+------------
+- Richt de Kinect op de muur of tafel, 0,8 tot 1,5 m ver. Liefst schuin van boven
+  of schuin opzij, zodat je hand je vinger niet verbergt voor de camera.
+- Matte oppervlakken werken het best. Glanzend, spiegelend of heel zwart meet slecht.
+- Na het vastleggen mag de Kinect niet meer bewegen. Beweegt hij toch: opnieuw
+  vastleggen.
+
+
+3. ZO GEBRUIK JE HET
+--------------------
+Bovenaan het paneel: "Volledig scherm" (F11, Esc gaat eruit) en "UI verbergen"
+(H): dan blijft alleen de tekening over, over het hele venster.
+
+1. "1. Muur vastleggen" (S): haal binnen 3 seconden je handen uit beeld. De
+   Kinect meet 2 seconden de lege muur en legt er een vlak door. In het paneel
+   zie je daarna hoe ver de muur is, hoe schuin de Kinect staat en hoe vlak de
+   muur is ("vlak tot 0,5 mm" is goed). Vanaf dan wordt elke afstand recht
+   van de muur af gemeten, ook als de Kinect schuin staat.
+2. "2. Hoeken aanklikken" (K): rechts verschijnt het KLEURBEELD van de Kinect.
+   Klik de 4 hoeken van je tekenvlak aan: linksboven, rechtsboven, rechtsonder,
+   linksonder (rechtsklik = laatste hoek ongedaan maken, Esc = stoppen).
+   Met een beamer: het tekenvlak toont dan witte hoeken op de muur, klik die aan.
+   Zonder beamer: plak 4 stukjes tape en klik die aan.
+   Na de 4de klik zet het programma de hoeken op de muur in het dieptebeeld en
+   gaat het terug naar het dieptebeeld (groene rand = je tekenvlak).
+   Tip: klik binnen het midden van het kleurbeeld; de kleurcamera ziet breder
+   dan de dieptecamera.
+3. Teken met je vingers. Alleen een vinger die de muur RAAKT tekent (witte
+   ring). Een vinger die de Kinect ziet maar die net boven de muur hangt,
+   tekent niet (gele ring). Elke vinger krijgt een eigen kleur.
+
+- Tekening wissen (C), apart venster voor een beamer of tweede scherm (F, daarin
+  F11 = volledig scherm), screenshot naar het bureaublad.
+
+
+4. TESTEN HOE NAUWKEURIG HET IS
+-------------------------------
+- Vink "Doelen-test" aan: er verschijnen 9 doelen. Klik eerst de 4 hoeken aan,
+  vul de breedte van je tekenvlak in (cm) en tik op elk doel. Het programma toont
+  hoeveel cm elke tik naast het doel valt, en het gemiddelde.
+- Verwacht ongeveer 1 tot 2 cm op 1 m afstand.
+
+
+5. ALS HET NIET GOED WERKT
+--------------------------
+- Het Kinect-beeld ("Afstand tot de muur"): rood = vinger op de muur, oranje =
+  vinger net erboven, geel = hand verder van de muur. Bij elke vinger staat hoe
+  ver de onderkant van de muur is, bv. "3 · 4 mm raakt".
+- Een vinger die net boven de muur hangt tekent toch: verlaag "Raakt de muur:
+  onderkant vinger tot" (standaard 7 mm).
+- Een vinger op de muur tekent niet: kijk welk getal erbij staat en zet "Raakt
+  de muur" net daarboven. Of zet de Kinect dichterbij of schuiner.
+- Rode vlekken zonder vinger: verhoog "Muur-ruis negeren", of leg de muur
+  opnieuw vast.
+- Lijnen verspringen of liggen naast je vinger: zet de Kinect stabiel (statief,
+  tape), leg de muur opnieuw vast en klik de hoeken opnieuw aan.
+- De Kinect verschoven? Opnieuw stap 1 en 2.

@@ -1,0 +1,80 @@
+{
+  "name": "data-web-wall-demo",
+  "productName": "Data Web Wall Demo",
+  "version": "1.1.0",
+  "description": "Data Web · Architect@Work Interactive Wall Application with Multi-Layer Watchdog and Kinect v2",
+  "main": "main.js",
+  "author": "Architect@Work",
+  "license": "ISC",
+  "scripts": {
+    "start": "env -u ELECTRON_RUN_AS_NODE electron .",
+    "dist:mac": "electron-builder --mac dmg --arm64",
+    "start:kinect-sim": "env -u ELECTRON_RUN_AS_NODE electron . --kinect-sim",
+    "dist:mac": "electron-builder --mac dmg --arm64",
+    "dist:win": "electron-builder --win nsis --x64",
+    "dist:all": "electron-builder --mac dmg --arm64 && electron-builder --win nsis --x64"
+  },
+  "build": {
+    "appId": "com.architectatwork.dataweb.walldemo",
+    "productName": "Data Web Wall Demo",
+    "files": [
+      "main.js",
+      "preload.js",
+      "index.html",
+      "kinect.js",
+      "vendor/**/*",
+      "package.json"
+    ],
+    "mac": {
+      "category": "public.app-category.graphics-design",
+      "identity": "-",
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "artifactName": "Data-Web-Wall-Demo-${version}-mac-${arch}.${ext}",
+      "extendInfo": {
+        "NSCameraUsageDescription": "Camera access is used for real-time hand tracking interaction with the Data Web.",
+        "NSMicrophoneUsageDescription": "Audio access for interactive sound."
+      }
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "extraResources": [
+        {
+          "from": "kinect-bridge/bin",
+          "to": "kinect-bridge",
+          "filter": [
+            "**/*",
+            "!*.pdb",
+            "!*.xml"
+          ]
+        }
+      ],
+      "artifactName": "Data-Web-Wall-Demo-Setup-${version}-win-${arch}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    }
+  },
+  "devDependencies": {
+    "@mediapipe/tasks-vision": "0.10.14",
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12",
+    "three": "0.160.0"
+  }
+}
