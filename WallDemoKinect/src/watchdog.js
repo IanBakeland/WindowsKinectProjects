@@ -135,6 +135,7 @@ export function startWatchdog() {
 
   // 3. Once per second: save state, check the loop, the context, the frame rate and memory, send a heartbeat.
   // A timer, not requestAnimationFrame, because it must keep running when the render loop has stopped.
+  const lastCheck = { frames: watchdog.frameCount, time: performance.now() };
   setInterval(() => {
     if (watchdog.restarting) return;
     const frameAgeMs = performance.now() - watchdog.lastFrameTime;
@@ -152,7 +153,12 @@ export function startWatchdog() {
       return;
     }
 
-    if (watchdog.fps < 3) {
+    // Frames actually drawn since the last check. Not the smoothed watchdog.fps: that follows the frame
+    // rate per frame, so at 2 fps it needs tens of seconds to come down.
+    const now = performance.now();
+    const fpsLastSecond = (watchdog.frameCount - lastCheck.frames) * 1000 / Math.max(1, now - lastCheck.time);
+    lastCheck.frames = watchdog.frameCount; lastCheck.time = now;
+    if (fpsLastSecond < 3) {
       watchdog.lowFpsSeconds += 1;
       if (watchdog.lowFpsSeconds >= 8) {
         triggerWatchdogRecovery('sustained-low-fps');

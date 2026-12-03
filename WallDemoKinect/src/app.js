@@ -114,7 +114,8 @@ function frame(now) {
   const dt = Number.isFinite(rawDt) && rawDt > 0 ? Math.min(1 / 30, rawDt) : 0.016;
   last = now; time += dt;
   if (!Number.isFinite(time) || time > 1e6) time = 0;   // float precision in the shaders degrades on huge values (~11 days)
-  watchdog.fps += (1 / Math.max(dt, 1e-3) - watchdog.fps) * 0.05;
+  // displayed fps uses the real frame time, not the capped dt (which would never show less than 30)
+  watchdog.fps += (1 / Math.max(Number.isFinite(rawDt) && rawDt > 0 ? rawDt : dt, 1e-3) - watchdog.fps) * 0.05;
   updateHands(dt, now);
   updateMemory(dt);
   renderWeb(dt, time);
