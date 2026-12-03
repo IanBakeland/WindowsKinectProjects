@@ -38,7 +38,7 @@ The wall is 6 m wide in the field's own units (`CFG.field.wallWidth`); its heigh
 
 ## 4. Interaction: walking and standing
 
-People are tracked as **one point each** (the Kinect's *SpineMid* joint) on the floor. Their position across the room maps to a position across the wall (`CFG.kinect.width` 3.5 m of floor spans the whole wall). Height is ignored, so every visitor counts the same.
+People are tracked as **one point each** on the floor: from the first frame they are in view, found in the Kinect's depth image, and once its skeleton tracking has locked on (about a second later), its *SpineMid* joint. Their position across the room maps to a position across the wall (`CFG.kinect.width` 3.5 m of floor spans the whole wall). Height is ignored, so every visitor counts the same.
 
 | What a person does | What the wall does | Values (`CFG.people`) |
 | :--- | :--- | :--- |

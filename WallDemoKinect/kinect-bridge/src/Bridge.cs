@@ -1,8 +1,11 @@
-﻿// Kinect Bridge: reads the Kinect v2 on Windows and streams where people are (one point per body) and, on
+﻿// Kinect Bridge: reads the Kinect v2 on Windows and streams where people are (one point per person) and, on
 // request, a small infrared image as JSON over a WebSocket (ws://127.0.0.1:8181), for the Data Web wall.
+// People come from the depth image the moment they step into view, and from the Kinect's skeletons once those
+// have locked on (DepthPeople.cs).
 // C# 5 so it also builds with the csc.exe that ships with Windows (build.bat).
-//   KinectBridge.exe [--port 8181] [--remote]
+//   KinectBridge.exe [--port 8181] [--remote] [--selftest]
 //   --remote: also accept connections from other computers (Windows asks once to allow it in the firewall)
+//   --selftest: check the people tracking on a made-up scene, no Kinect needed
 //
 // Kept small on purpose: the wall only needs to know where people are and how they move. Face tracking,
 // audio and the hand states of the earlier version cost CPU/GPU on the Kinect PC and are gone.
@@ -20,7 +23,7 @@ namespace KinectBridge
         const int IR_W = IR_SRC_W / 2, IR_H = IR_SRC_H / 2;
 
         static KinectSensor sensor;
-        static BodyFrameReader bodyReader;
+        static MultiSourceFrameReader reader;
         static InfraredFrameReader irReader;
         static Server server;
         static Body[] bodies = new Body[6];
@@ -28,6 +31,11 @@ namespace KinectBridge
 
         // Reused every frame: the bridge runs for days, so it makes no garbage per frame where it can avoid it.
         static readonly StringBuilder json = new StringBuilder(2048);
+        static readonly ushort[] depth = new ushort[DepthPeople.W * DepthPeople.H];
+        static readonly byte[] bodyIndex = new byte[DepthPeople.W * DepthPeople.H];
+        static readonly DepthPeople depthPeople = new DepthPeople();
+        static readonly Tracker tracker = new Tracker();
+        static Tracker.Skel[] skels = new Tracker.Skel[6];
         static readonly ushort[] irRaw = new ushort[IR_SRC_W * IR_SRC_H];
         static readonly byte[] irSmall = new byte[IR_W * IR_H];
         static DateTime lastIr = DateTime.MinValue;
@@ -40,6 +48,7 @@ namespace KinectBridge
             {
                 if (args[i] == "--port" && i + 1 < args.Length) port = int.Parse(args[++i], CultureInfo.InvariantCulture);
                 else if (args[i] == "--remote") remote = true;
+                else if (args[i] == "--selftest") Environment.Exit(DepthPeople.SelfTest() ? 0 : 1);
             }
             Console.WriteLine("Kinect Bridge - ws://" + (remote ? "<dit-ip-adres>" : "127.0.0.1") + ":" + port);
 
@@ -56,6 +65,7 @@ namespace KinectBridge
         //    IsAvailable / IsAvailableChanged tell whether a sensor is really there (plugging in later works).
         // 2. Each data stream has a "source"; OpenReader() gives a reader whose FrameArrived event fires for
         //    every new frame (30 per second). The events come on a background thread in a console app.
+        //    A multi-source reader delivers several streams of the same moment together.
         // 3. sensor.Open() starts the streams.
         // If the SDK/runtime is not installed, the first call into Microsoft.Kinect.dll throws: we catch that
         // and keep the WebSocket server running, so the wall can show "Kinect runtime missing".
@@ -65,8 +75,10 @@ namespace KinectBridge
             {
                 sensor = KinectSensor.GetDefault();
                 bodies = new Body[sensor.BodyFrameSource.BodyCount];
-                bodyReader = sensor.BodyFrameSource.OpenReader();
-                bodyReader.FrameArrived += OnBody;
+                skels = new Tracker.Skel[bodies.Length];
+                // skeletons, plus depth and body index for the people the skeleton tracking has not found yet
+                reader = sensor.OpenMultiSourceFrameReader(FrameSourceTypes.Body | FrameSourceTypes.Depth | FrameSourceTypes.BodyIndex);
+                reader.MultiSourceFrameArrived += OnFrame;
                 // Paused until a client opens the debug view: a paused reader raises no events at all.
                 irReader = sensor.InfraredFrameSource.OpenReader();
                 irReader.IsPaused = true;
@@ -105,13 +117,15 @@ namespace KinectBridge
             if (irReader != null) irReader.IsPaused = !server.AnyWantsPreview;
         }
 
-        static void OnBody(object s, BodyFrameArrivedEventArgs e)
+        static void OnFrame(object s, MultiSourceFrameArrivedEventArgs e)
         {
             if (server.ClientCount == 0) return;   // nobody listening: skip the frame (not acquiring it is fine)
+            MultiSourceFrame m = e.FrameReference.AcquireFrame();
+            if (m == null) return;
             double t;
-            // A frame must be disposed quickly (the using block): while we hold it, the runtime does not deliver
-            // new ones. AcquireFrame() returns null when the frame was already replaced.
-            using (BodyFrame f = e.FrameReference.AcquireFrame())
+            // Each frame must be disposed quickly (the using blocks): while we hold it, the runtime does not
+            // deliver new ones. AcquireFrame() returns null when the frame was already replaced.
+            using (BodyFrame f = m.BodyFrameReference.AcquireFrame())
             {
                 if (f == null) return;
                 f.GetAndRefreshBodyData(bodies);   // refills the same 6 Body objects: no garbage per frame
@@ -119,16 +133,22 @@ namespace KinectBridge
                 // with USB or thread timing, as they would with the time the event happens to arrive.
                 t = f.RelativeTime.TotalSeconds;
             }
+            using (DepthFrame f = m.DepthFrameReference.AcquireFrame())
+            {
+                if (f == null) return;
+                f.CopyFrameDataToArray(depth);
+            }
+            using (BodyIndexFrame f = m.BodyIndexFrameReference.AcquireFrame())
+            {
+                if (f == null) return;
+                f.CopyFrameDataToArray(bodyIndex);
+            }
 
-            // One point per person: SpineMid, the steadiest joint while walking (hands and feet swing, the head
-            // bobs). Camera space = metres from the sensor: x to the sensor's left, y up, z straight out.
+            // Skeletons: one point per person, SpineMid, the steadiest joint while walking (hands and feet swing,
+            // the head bobs). Camera space = metres from the sensor: x to the sensor's left, y up, z straight out.
             // u, v place it in the depth image, which is the same pixel grid as the infrared image.
             CoordinateMapper mapper = sensor.CoordinateMapper;
-            json.Length = 0;
-            json.Append("{\"type\":\"frame\",\"t\":").Append(N(t, "0.0000"));
-            json.Append(",\"available\":").Append(sensor.IsAvailable ? "true" : "false");
-            json.Append(",\"bodies\":[");
-            bool first = true;
+            int n = 0;
             for (int i = 0; i < bodies.Length; i++)
             {
                 Body b = bodies[i];
@@ -139,13 +159,30 @@ namespace KinectBridge
                 CameraSpacePoint pm = p;
                 if (pm.Z < 0.1f) pm.Z = 0.1f;   // the mapper returns -infinity for points at the sensor
                 DepthSpacePoint d = mapper.MapCameraPointToDepthSpace(pm);
-                bool ok = !float.IsInfinity(d.X) && !float.IsInfinity(d.Y);
+                skels[n].Id = b.TrackingId;
+                skels[n].X = p.X; skels[n].Y = p.Y; skels[n].Z = p.Z;
+                skels[n].HasUV = !float.IsInfinity(d.X) && !float.IsInfinity(d.Y);
+                skels[n].U = d.X / IR_SRC_W; skels[n].V = d.Y / IR_SRC_H;
+                n++;
+            }
+            depthPeople.Process(depth, bodyIndex);
+            tracker.Update(t, skels, n, depthPeople.Blobs, depthPeople.Count);
+
+            json.Length = 0;
+            json.Append("{\"type\":\"frame\",\"t\":").Append(N(t, "0.0000"));
+            json.Append(",\"available\":").Append(sensor.IsAvailable ? "true" : "false");
+            json.Append(",\"bodies\":[");
+            bool first = true;
+            for (int i = 0; i < tracker.Tracks.Length; i++)
+            {
+                Tracker.Track k = tracker.Tracks[i];
+                if (!k.Reported) continue;
                 if (!first) json.Append(',');
                 first = false;
-                json.Append("{\"slot\":").Append(i).Append(",\"id\":").Append(Str(b.TrackingId.ToString()));
-                json.Append(",\"p\":[").Append(N(p.X)).Append(',').Append(N(p.Y)).Append(',').Append(N(p.Z)).Append(']');
+                json.Append("{\"slot\":").Append(i).Append(",\"id\":").Append(Str(k.Id.ToString(CultureInfo.InvariantCulture)));
+                json.Append(",\"p\":[").Append(N(k.X)).Append(',').Append(N(k.Y)).Append(',').Append(N(k.Z)).Append(']');
                 json.Append(",\"uv\":");
-                if (ok) json.Append('[').Append(N(d.X / IR_SRC_W)).Append(',').Append(N(d.Y / IR_SRC_H)).Append(']');
+                if (k.HasUV) json.Append('[').Append(N(k.U)).Append(',').Append(N(k.V)).Append(']');
                 else json.Append("null");
                 json.Append('}');
             }

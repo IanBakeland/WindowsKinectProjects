@@ -51,7 +51,7 @@ Three.js and the photos are copied into `WallDemoKinect/` (`vendor/`, `photos/`)
 
 The Kinect SDK 2.0 offers a **native C++ API** (`Kinect.h`, COM-style interfaces), a **managed .NET API** (`Microsoft.Kinect.dll`, for C#) and a WinRT API. We chose **C#**:
 
-- **Same features, same speed where it counts.** Skeleton tracking runs inside Microsoft's Kinect runtime, so C++ would not track people any faster. The bridge only reads one joint per person and a small infrared image.
+- **Same features, same speed where it counts.** Skeleton tracking runs inside Microsoft's Kinect runtime, so C++ would not track people any faster. The bridge only reads one joint per person, the depth image at a quarter of its resolution to find people early, and a small infrared image for the debug view.
 - **Simpler and safer code.** No manual `Release()` of COM objects and no pointer bugs; frame objects are released with a `using` block.
 - **No Visual Studio needed.** `csc.exe` ships with every Windows 10/11 PC as part of .NET Framework 4. The `build.bat` files use it, so anyone can rebuild on the exhibition PC by double-clicking.
 
@@ -83,13 +83,14 @@ Kinect v2 ──USB 3──▶ Kinect runtime (KinectService, installed with the
            f.GetAndRefreshBodyData(bodies);                    // refills the same 6 Body objects
            t = f.RelativeTime.TotalSeconds;                    // the sensor's own clock
        }
-       // per tracked body: SpineMid (x, y, z in metres) → JSON → WebSocket
+       // per person: SpineMid, or the depth image before the skeleton locks on → JSON → WebSocket
    }
    ```
 4. **To the wall.** `KinectBridge.exe` sends JSON over `ws://127.0.0.1:8181`. Electron relays the messages to the page.
 
 ### What the bridge does for the Kinect v2
 
+- **People from the first frame, also from the side.** Skeleton tracking needs about a second of someone facing the sensor, and often misses people walking past or half out of view. So the bridge also finds people in the depth image (`DepthPeople.cs`); the skeleton takes over the same slot once it has locked on.
 - **One joint per person: SpineMid.** It is the steadiest joint while walking: hands and feet swing, and the head bobs.
 - **The sensor's own clock** (`BodyFrame.RelativeTime`, exact 1/30 s steps) timestamps every frame. Walking speeds computed from it do not jitter with USB or thread timing.
 - **Body frames are skipped** entirely while nothing is connected.
@@ -254,6 +255,7 @@ The macOS build is not signed with a paid Apple certificate: right-click the app
 | :--- | :--- | :--- |
 | **Walking and standing** instead of hand gestures | Passers-by already do it; no learning, no instructions, works for every body. Gestures (raise a hand, make a fist) must be discovered or explained; walking past cannot be done wrong. | Hand stirring + fist to open cards (previous version, in Git history), touch on the wall (KinectTouchWall), phones + QR codes (ThreeToTouchDesigner). |
 | **One joint per person** (SpineMid) | Steadiest point while walking; all the interaction needs. Less data, less noise. | Full skeletons (25 joints × 6 people at 30 fps; unused). |
+| **People from the depth image first, the skeleton after** (`DepthPeople.cs`) | Skeleton tracking needs about a second of someone facing the sensor and often never locks on to a walker seen from the side: exactly the people the wind is for. In the depth image they are there in the first frame. Pixels in front of the learnt empty room are projected onto the floor; seen from above, a whole body is one patch in any pose. The skeleton takes over the same slot once it locks on (steadier, and it separates people standing close together); the position difference fades out over 0.4 s, because a jump would read as a gust. | Skeletons only (late, misses the sides); depth only (two people close together merge into one); the Kinect's body index alone (it only marks people the skeleton tracking already has). |
 | **Speed from the sensor's timestamps**, smoothed over 0.25 s | Kinect frames arrive unevenly over USB; the sensor clock does not. Smoothing removes the ~1 cm joint noise, so standing reads as standing. | Event arrival time (jittery speeds). |
 | **Wind as drag toward the person's speed**, not a push | Particles take on the walker's speed and stop accelerating at that speed, like air being carried along. The existing spring pulls them home: a natural wake. | A force proportional to speed (particles overshoot and fly off). |
 | **The ThreeToTouchDesigner field** (WebGPU, WGSL) | The design reference is the TouchDesigner wall; this port reproduces it line by line. Reusing it keeps one look across both projects. | Keeping the previous WebGL material web (a different look); TouchDesigner itself (licence, Windows/Mac machine with TD). |
@@ -271,7 +273,8 @@ The macOS build is not signed with a paid Apple certificate: right-click the app
 - **GPU load.** The field is far heavier than the previous web. Measured on an Apple M4 (base GPU): ~33 fps at 400k particles with people present, ~44 fps at 150k, ~100 fps at 20k. About 40 % of the frame is drawing the sprites (fill rate), the rest is the compute shader. A desktop GPU in the Kinect PC is expected to be faster, but **this is not measured yet**; `--points` and the automatic 150k fallback are there for that.
 - **WebGPU on the Kinect PC** depends on its GPU and driver (Windows needs DirectX 12). Without it the wall switches to its WebGL2 version (same field, GLSL ports of the shaders), which needs fewer particles: an Intel HD 4000 draws 60k at ~28 fps. The first start compiles the shaders for ~15 s on such a GPU; later starts use Chromium's shader cache.
 - **The Kinect v2 is discontinued** and Windows-only. Only the bridge depends on it: a newer depth sensor needs a new bridge that sends the same JSON.
-- **Tracking at the edges.** People entering the 70° view are tracked after a few frames, so a fast walker at the very edge may make wind slightly late.
+- **Tracking at the edges.** The depth image finds people from their second frame in view (one frame alone could be noise), also half out of the picture. While only the depth image has someone, their point is the centre of their visible part, so it lies a little off at the very edge until the skeleton takes over. People beyond ±`CFG.kinect.width`/2 across the room are past the wall's edge; widen it if the sides matter.
+- **The empty room is learnt, not calibrated.** The bridge keeps the farthest depth seen per pixel. Something placed in the room becomes part of it after 30 s; someone standing untracked in one spot for 30 s would too (the skeleton normally has them long before).
 - **Electron 35 is out of support.** Upgrade together with a test on the Kinect PC.
 - **Glass, mirrors and sunlight** disturb the infrared light. Test on site.
 

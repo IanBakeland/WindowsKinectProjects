@@ -76,12 +76,12 @@ The photos are in [`photos/`](photos) with `photos.csv` (`id,file,…`); `src/ph
 // on connect and when the sensor appears or disappears
 { "type": "hello", "version": 2, "available": true, "error": null, "id": "<sensor id>" }
 
-// every body frame (30 per second), only while a client is connected
+// every Kinect frame (30 per second), only while a client is connected
 { "type": "frame", "t": 12.3456,            // the sensor's own clock (s): walking speeds are computed from it
   "available": true,
   "bodies": [{
-    "slot": 0, "id": "<tracking id>",       // slot 0-5 stays the same while the Kinect tracks that person
-    "p": [x, y, z],                          // SpineMid in camera space (m): x to the sensor's left, y up, z out
+    "slot": 0, "id": "<track id>",          // slot 0-5 stays the same while the bridge follows that person
+    "p": [x, y, z],                          // camera space (m): x to the sensor's left, y up, z out
     "uv": [u, v] | null                      // the same point in the depth/infrared image (0..1)
   }] }
 
@@ -90,6 +90,8 @@ The photos are in [`photos/`](photos) with `photos.csv` (`id,file,…`); `src/ph
 ```
 
 The page sends one command: `{"cmd":"preview","on":true|false}`.
+
+A person is in `bodies` from their first frames in view, also from the side or half out of the picture: the bridge finds them in the depth image (`DepthPeople.cs`: everything clearly in front of the empty room, seen from above). The Kinect's skeleton tracking needs about a second of someone facing it; once it locks on, its SpineMid takes over the same slot, and the difference fades out over 0.4 s so the wall sees no jump. While only the depth image has someone, `p` is the centre of their visible part. The empty room is learnt by itself (the farthest depth seen per pixel); something placed in the room becomes part of it after 30 s. Check the tracking without a Kinect: `kinect-bridge\bin\KinectBridge.exe --selftest`.
 
 ## Watchdog: never a blank screen
 
