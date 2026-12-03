@@ -1,57 +1,56 @@
 // ─── Tuning ─────────────────────────────────────────────────────────────────
-// Every number that shapes how the wall looks and reacts lives here, so it can be tuned in one place.
-// CFG is also the live settings object: keys like T, M, K, L, G and D change it while the app runs,
-// and the watchdog saves the relevant parts so they survive a restart (src/watchdog.js).
-// Live tuning from the DevTools console: window.dataWeb.CFG / window.dataWeb.uniforms.
+// Every number that shapes how the wall looks and reacts lives here.
+// Live tuning from the DevTools console: window.dataWeb.CFG (most values apply on the next frame).
+// URL parameters, set by main.js: ?points=400000 · ?restarts=N · ?kinect=sim|ws://host:8181
 
-// URL parameters, set by main.js: ?n=448 (particle grid size), ?theme=dark|light, ?restarts=N, ?kinect=sim|off|ws://…
 export const params = new URLSearchParams(location.search);
 
 export const CFG = {
-  size: +params.get('n') || 448,   // particles = size² ≈ 200k (?n=256 for slower machines)
-  seed: 7,
-  pointSize: 2.3,
-  // fluid: the web slowly folds like fabric (fold), with turbulence on top (flow)
-  fold: 1.1,            // how far the web folds away from its rest shape
-  foldScale: 0.33,      // size of the folds (smaller = bigger folds)
-  foldSpeed: 0.07,
-  noiseScale: 0.35,     // size of the turbulence swirls
-  noiseSpeed: 0.05,
-  flow: 0.4,            // strength of the turbulence
-  homeK: 3,             // pull back to the (folded) place in the web
-  drag: 2.2,
-  maxSpeed: 7,
-  filamentShare: 0.25,  // share of particles on links between materials
-  // hands
-  handRadius: 1.3,      // world units: particles this close are picked up
-  grab: 2.6,            // how fast particles attach per second
-  release: 0.26,        // how fast they let go (≈ 4 s of following)
-  followK: 7,
-  stir: 2.0,            // hand motion pushes the fluid
-  orbitOpen: 1.2, orbitPinch: 0.28,
-  handReach: 1.25,      // camera edge → slightly beyond the screen edge
-  handSmooth: 0.45,
-  pickDist: 1.6,        // world units: how close a pinch must be to a material to open it
-  // collective memory
-  memoryRate: 0.05,
-  // sound
-  volume: 0.6,
-  mirror: true,
-  theme: params.get('theme') || 'dark',   // 'dark' or 'light' (?theme=light)
-  debug: false,                           // D: camera / Kinect preview and hand radius rings
-  // Kinect v2 (kinect.js): every tracked person's two hands act like the hands above
+  points: Math.floor(+params.get('points')) || 400000,   // particles (main.js falls back to 150k after GPU errors)
+  photoSize: 512,        // px per photo in the GPU texture array: 213 × 512² × 4 B ≈ 223 MB of GPU memory
+  debug: false,          // D: infrared view + movement arrows
+
+  // The particle field. Defaults copied from the TouchDesigner project AW_materiaalmuur.9.toe via
+  // ThreeToTouchDesigner (src/shared/config.js there); see src/shaders/particles.wgsl for what each does.
+  field: {
+    wallWidth: 6.0,      // m; the wall's height follows the window's aspect ratio
+    seed: 4,
+    blobs: 5,            // number of drifting forms, each showing one product photo
+    blobFraction: 0.93,  // share of particles in forms (the rest is the faint web)
+    blobSizeMin: 0.95, blobSizeMax: 1.4,
+    warp: 0.7, edgeDust: 0.8, webAlpha: 0.1,
+    pointSize: 2.4,      // px at 1280 px wide
+    flowSpeed: 1.0, drift: 0.45, shimmer: 0.3, turbulence: 0.8,
+    depth: 0.15, depthFog: 0.1, shading: 0.7,
+    imageCycle: 20,      // s per photo
+    response: 1.0, damping: 1.0,   // the spring that moves every particle toward its target
+    freeFraction: 0.4,   // share of gathered particles that float loosely around the shape
+    vibrance: 0.6, contrast: 0.25, warmth: 0.04, exposure: 0.1,   // colour grade
+  },
+
+  // How people move the field (src/people.js computes this, the shader applies it)
+  people: {
+    gatherRadius: 0.55,  // m on the wall: size of the shape that forms in front of a standing person
+    gatherY: -0.1,       // m on the wall (0 = middle): height where it forms
+    stillSpeed: 0.15,    // m/s over the floor: slower than this counts as standing (body sway is ~0.05)
+    stillDelay: 0.8,     // s of standing before the material starts to gather
+    attack: 1.5,         // s to fully gather
+    release: 2.5,        // s to dissolve after the person moves on or leaves
+    walkMin: 0.25, walkFull: 0.9,   // m/s: wind starts / is full (walking is ~1.2)
+    windRadius: 0.9,     // m on the wall around the person (1.6× taller than wide)
+    windDrag: 2.5,       // 1/s: how fast particles near a walker take on their speed
+    follow: 0.15,        // s: the shapes trail the person a little, never rigidly
+    velocitySmooth: 0.25,   // s: smoothing of the Kinect's ~1 cm joint jitter before it becomes speed
+  },
+
+  // Kinect v2 placement. Calibrate on site: these depend on where the sensor sits.
   kinect: {
-    use: params.get('kinect') !== 'off',   // K
-    mapping: 'wall',      // 'wall': your hands appear where you stand · 'personal': each person steers the whole screen (L)
-    grab: 'both',         // 'fist' (closed hand or lasso) · 'push' (reach toward the screen) · 'both' (G)
-    wallWidth: 3.2,       // metres across in front of the Kinect that span the screen ('wall')
-    reachW: 0.55,         // metres of arm movement sideways that span the screen ('personal')
-    reachH: 0.45,         // metres of arm movement up and down that span the screen
-    raise: true,          // a hand only counts above the hip, so people just walking by don't stir the web
-    pushStart: 0.38, pushFull: 0.5,   // metres from shoulder to hand (forward): push starts, push is a full grab
+    width: 3.5,          // m across the room that span the whole wall (the Kinect sees ~3.5 m at 2.5 m distance)
+    mirror: false,       // true if the sensor faces the other way (people move opposite on the wall)
   },
 };
 
-// Hand slots: 6 people × 2 hands with the Kinect (the camera uses 2, the mouse 1).
-// Fixed because GLSL uniform arrays need a size at compile time (see shaders.js).
-export const MAX_HANDS = 12;
+// Person slots: Kinect body slots 0–5, slot 6 = mouse (drag to test). The shader packs 8 slots into two
+// mat4 uniforms per kind, so this must match MAX_PEOPLE in shaders/particles.wgsl.
+export const MAX_PEOPLE = 8;
+export const MOUSE_SLOT = 6;

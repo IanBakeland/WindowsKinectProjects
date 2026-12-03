@@ -3,49 +3,35 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Data Web prototype</title>
+<title>Data Web</title>
 <link rel="stylesheet" href="styles.css">
-<!-- "three" is served from vendor/ (no CDN), so the wall also runs offline -->
+<!-- three.js r187 (WebGPU build) is served from vendor/ (no CDN), so the wall also runs offline -->
 <script type="importmap">
 { "imports": {
-  "three": "./vendor/three/build/three.module.js",
-  "three/addons/": "./vendor/three/addons/"
+  "three/webgpu": "./vendor/three-r187/three.webgpu.js",
+  "three/tsl": "./vendor/three-r187/three.tsl.js"
 } }
 </script>
 </head>
 <body>
-<canvas id="gl"></canvas>
+<canvas id="gl" role="img" aria-label="Particle wall: product photos as drifting clouds. Walk past and they move with you, stand still and the material gathers in front of you."></canvas>
 <canvas id="overlay"></canvas>
-<canvas id="preview" width="240" height="180"></canvas>
-<canvas id="kpreview" width="384" height="318"></canvas>
-<video id="video" playsinline muted></video>
 
 <div id="panel">
-  <h1>Data Web · A@W arrival</h1>
-  <div class="sub">Prototype: hand test</div>
+  <h1>Data Web · A@W</h1>
   <div id="stats"></div>
-  <button id="camBtn">Start hand tracking</button>
-  <button id="soundBtn" class="secondary">Sound on</button>
-  <div id="msg"></div>
+  <div id="msg" role="status"></div>
   <div id="keys">
-    <kbd>C</kbd><span>hand tracking on/off</span>
-    <kbd>K</kbd><span>Kinect on/off (up to 6 people, 12 hands)</span>
-    <kbd>fist</kbd><span>Kinect: close a hand or push it toward the screen to grab and open</span>
-    <kbd>L</kbd><span>Kinect mapping: hands where you stand / your whole screen</span>
-    <kbd>G</kbd><span>Kinect grab: fist + push / fist / push</span>
-    <kbd>Shift+K</kbd><span>Kinect simulator on/off (test without a Kinect)</span>
-    <kbd>pinch</kbd><span>open the nearest material (mouse: hold)</span>
-    <kbd>D</kbd><span>debug: camera or Kinect view + rings</span>
-    <kbd>M</kbd><span>mirror camera</span>
-    <kbd>R</kbd><span>reset collective memory</span>
-    <kbd>S</kbd><span>sound on/off (best with headphones)</span>
-    <kbd>T</kbd><span>dark / light background</span>
+    <kbd>walk</kbd><span>the particles move with you</span>
+    <kbd>stand</kbd><span>the material gathers in front of you</span>
+    <kbd>drag</kbd><span>test with the mouse (hold still to gather)</span>
+    <kbd>D</kbd><span>debug: movement arrows</span>
+    <kbd>Shift+K</kbd><span>Kinect simulator on/off</span>
     <kbd>F</kbd><span>fullscreen on/off</span>
     <kbd>H</kbd><span>hide this panel</span>
     <kbd>Shift+W</kbd><span>test watchdog recovery</span>
   </div>
 </div>
-<div id="hint">Move your mouse through the cloud (hold to open a material) · or raise a hand in front of the Kinect</div>
 <!-- all logic lives in src/ as ES modules; src/app.js is the entry point -->
 <script type="module" src="src/app.js"></script>
 </body>

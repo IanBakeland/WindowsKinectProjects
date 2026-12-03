@@ -28,6 +28,7 @@ export function createKinect(params) {
     audio: null, floor: null,
     preview: null,       // { w, h, data: Uint8Array } person index per pixel (255 = nobody)
     lastFrame: 0, fps: 0,
+    t: 0,                // timestamp of the last frame (s), for walking speeds
     sim: false,
   };
   let frames = 0, fpsT = performance.now(), wantPreview = false, send = () => {}, simTimer = null;
@@ -41,6 +42,7 @@ export function createKinect(params) {
       k.bodies = m.bodies || [];
       k.audio = m.audio || null;
       k.floor = m.floor && m.floor[3] ? m.floor : null;   // w = camera height above the floor, 0 = no floor found
+      k.t = m.t;
       k.lastFrame = performance.now();
       frames++;
       const now = performance.now();

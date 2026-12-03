@@ -25,8 +25,7 @@ app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
 app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
-// Register custom privileged scheme so ES Modules, ImportMaps, Fetch API,
-// WebAssembly streaming (MediaPipe), and Camera (getUserMedia) work 100% offline
+// Register custom privileged scheme so ES Modules, ImportMaps, the Fetch API and WebGPU work 100% offline
 // without opening any network port or triggering Windows Firewall popups.
 protocol.registerSchemesAsPrivileged([
   {
@@ -48,8 +47,8 @@ const MIME_TYPES = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
-  '.wasm': 'application/wasm',
-  '.task': 'application/octet-stream',
+  '.wgsl': 'text/plain; charset=utf-8',
+  '.csv': 'text/csv; charset=utf-8',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg',
@@ -61,10 +60,10 @@ const MIME_TYPES = {
 const WATCHDOG_CFG = {
   checkIntervalMs: 1500,        // How often Main checks renderer health
   heartbeatTimeoutMs: 6500,     // Max time without renderer heartbeat before restart
-  startupGraceMs: 12000,        // Max time for initial load + first Three.js frame
-  swapReadyTimeoutMs: 4500,     // Max wait for replacement window's first frame before showing
+  startupGraceMs: 20000,        // Max time for initial load (213 photos + shader compile) + first frame
+  swapReadyTimeoutMs: 12000,    // Max wait for replacement window's first frame before showing it anyway
   minRestartCooldownMs: 2500,   // Cooldown between consecutive restarts
-  maxHighResFailures: 2,        // Fallback from n=448 (200k) to n=256 (65k) after repeated GPU errors
+  maxHighResFailures: 2,        // Fallback from 400k to 150k particles after repeated GPU errors
 };
 
 let activeWindow = null;
@@ -81,8 +80,7 @@ const watchdogState = {
   lastRestartAt: 0,
   restartCount: 0,
   consecutiveGpuFailures: 0,
-  particleSize: 448,
-  theme: 'dark',
+  particles: 400000,
 };
 
 function logWatchdog(level, msg, meta = {}) {
@@ -91,14 +89,9 @@ function logWatchdog(level, msg, meta = {}) {
   console.log(`[Watchdog ${ts}] [${level.toUpperCase()}] ${msg}${extra}`);
 }
 
-function getThemeBgColor(theme) {
-  return theme === 'light' ? '#ece6d3' : '#1f1f26';
-}
-
 function buildAppUrl() {
   const params = new URLSearchParams();
-  params.set('n', String(watchdogState.particleSize));
-  params.set('theme', watchdogState.theme);
+  params.set('points', String(watchdogState.particles));
   params.set('restarts', String(watchdogState.restartCount));
   if (process.argv.includes('--kinect-sim')) params.set('kinect', 'sim');   // simulated people, to test without a Kinect
   return `app://bundle/index.html?${params.toString()}`;
@@ -113,7 +106,7 @@ function createWallWindow({ showImmediately = false, bounds = null, isFullScreen
     y: bounds ? bounds.y : undefined,
     fullscreen: isFullScreen,
     show: showImmediately,
-    backgroundColor: getThemeBgColor(watchdogState.theme),
+    backgroundColor: '#000000',   // the wall is black: no white flash while a window loads
     autoHideMenuBar: true,
     title: 'Data Web · Architect@Work',
     webPreferences: {
@@ -121,7 +114,6 @@ function createWallWindow({ showImmediately = false, bounds = null, isFullScreen
       contextIsolation: true,
       nodeIntegration: false,
       backgroundThrottling: false,
-      webgl: true,
     },
   });
 
@@ -193,11 +185,11 @@ function triggerSeamlessRestart(reason = 'unknown') {
   watchdogState.lastRestartAt = now;
   watchdogState.restartCount += 1;
 
-  if (reason.includes('gpu') || reason.includes('context-lost') || reason.includes('webgl')) {
+  if (reason.includes('gpu')) {   // gpu-init-failed, webgpu-device-lost, gpu-process-gone
     watchdogState.consecutiveGpuFailures += 1;
-    if (watchdogState.consecutiveGpuFailures >= WATCHDOG_CFG.maxHighResFailures && watchdogState.particleSize > 256) {
-      watchdogState.particleSize = 256;
-      logWatchdog('warn', 'Falling back to safe particle resolution (n=256) after repeated GPU errors');
+    if (watchdogState.consecutiveGpuFailures >= WATCHDOG_CFG.maxHighResFailures && watchdogState.particles > 150000) {
+      watchdogState.particles = 150000;
+      logWatchdog('warn', 'Falling back to 150k particles after repeated GPU errors');
     }
   }
 
@@ -235,7 +227,6 @@ function triggerSeamlessRestart(reason = 'unknown') {
     watchdogState.firstFrameReceived = true;
     watchdogState.restartInProgress = false;
 
-    nextWin.setBackgroundColor(getThemeBgColor(watchdogState.theme));
     nextWin.show();
     nextWin.focus();
 
@@ -301,12 +292,6 @@ ipcMain.on('watchdog:heartbeat', (event, payload = {}) => {
   if (senderWin === activeWindow) {
     watchdogState.lastHeartbeat = Date.now();
     watchdogState.firstFrameReceived = true;
-    if (payload.theme) {
-      watchdogState.theme = payload.theme;
-      if (!activeWindow.isDestroyed()) {
-        activeWindow.setBackgroundColor(getThemeBgColor(payload.theme));
-      }
-    }
     // Reset consecutive GPU failure counter once running smoothly for >15s
     if (Date.now() - watchdogState.windowCreatedAt > 15000 && watchdogState.consecutiveGpuFailures > 0) {
       watchdogState.consecutiveGpuFailures = 0;
@@ -317,8 +302,6 @@ ipcMain.on('watchdog:heartbeat', (event, payload = {}) => {
 ipcMain.on('watchdog:first-frame', (event, payload = {}) => {
   const senderWin = BrowserWindow.fromWebContents(event.sender);
   if (!senderWin) return;
-
-  if (payload.theme) watchdogState.theme = payload.theme;
 
   if (senderWin === replacementWindow && typeof senderWin.__finalizeSwap === 'function') {
     senderWin.__finalizeSwap('first-frame-rendered');
@@ -466,15 +449,9 @@ app.whenReady().then(() => {
     }
   });
 
-  // 2. Auto-grant camera/media permissions for MediaPipe hand tracking
-  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
-    const allowed = ['media', 'mediaKeySystem', 'fullscreen', 'pointerLock'];
-    callback(allowed.includes(permission));
-  });
-  session.defaultSession.setPermissionCheckHandler((_webContents, permission) => {
-    const allowed = ['media', 'mediaKeySystem', 'fullscreen', 'pointerLock'];
-    return allowed.includes(permission);
-  });
+  // 2. The page needs no camera or microphone: only fullscreen is allowed
+  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => callback(permission === 'fullscreen'));
+  session.defaultSession.setPermissionCheckHandler((_webContents, permission) => permission === 'fullscreen');
 
   // 3. Prevent display sleep / screensaver during operation
   powerSaveId = powerSaveBlocker.start('prevent-display-sleep');

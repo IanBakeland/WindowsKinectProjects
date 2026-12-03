@@ -1,58 +1,18 @@
-/* Data Web wall: page styles. The particle web itself is drawn with WebGL (src/scene.js); this file only
-   styles the HTML on top of it: the info panel, the material cards, the hint and the debug previews.
-   Colours come from the Le Corbusier palette (see DESIGN.md and src/palette.js). The base rules are the light
-   theme (blanc ivoire); the dark theme (noir d'ivoire, the app's default) overrides them under
-   body[data-theme="dark"]. */
+/* Data Web wall: page styles. The particles are drawn with WebGPU (src/particles.js) on black, as in the
+   TouchDesigner original; this file only styles the HTML on top: the info panel and the debug overlay. */
 
-html, body { margin: 0; height: 100%; overflow: hidden;
-  background: radial-gradient(ellipse at 50% 45%, #f4efe0 0%, #ece6d3 60%, #ddd5c0 100%);   /* blanc ivoire */
-  font-family: ui-sans-serif, -apple-system, "Helvetica Neue", Arial, sans-serif; color: #23232b; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #ece6d3;
+  font-family: ui-sans-serif, -apple-system, "Helvetica Neue", Arial, sans-serif; }
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 #overlay { pointer-events: none; }
-#panel { position: fixed; left: 16px; top: 16px; width: 270px; padding: 14px 16px;
-  background: rgba(255,255,255,.55); border: 1px solid rgba(0,0,0,.06); border-radius: 10px;
+#panel { position: fixed; left: 16px; top: 16px; width: 290px; padding: 14px 16px;
+  background: rgba(22,22,28,.6); border: 1px solid rgba(255,255,255,.08); border-radius: 10px;
   font-size: 12px; line-height: 1.5; backdrop-filter: blur(8px); }
 #panel.hidden { display: none; }
-#panel h1 { font-size: 13px; margin: 0 0 2px; font-weight: 600; letter-spacing: .02em; }
-#panel .sub { color: #7a6f67; margin-bottom: 10px; }
-#stats { white-space: pre; font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: #4d433c; }
-#keys { margin-top: 10px; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; color: #7a6f67; }
-kbd { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: #23232b;
-  background: rgba(0,0,0,.07); border-radius: 4px; padding: 0 5px; }
-button { margin-top: 10px; width: 100%; padding: 7px 10px; font: inherit; font-weight: 600; color: #fff;
-  background: #a8172a; border: 0; border-radius: 7px; cursor: pointer; }
-button:hover { background: #b71c25; }
-button.secondary { margin-top: 6px; color: #23232b; background: rgba(0,0,0,.07); }
-button.secondary:hover { background: rgba(0,0,0,.12); }
-#msg { color: #a0461c; margin-top: 8px; }
+#panel h1 { font-size: 13px; margin: 0 0 8px; font-weight: 600; letter-spacing: .02em; }
+#stats { white-space: pre; font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: #c9c3b3; }
+#msg { color: #e0894f; margin-top: 8px; }
 #msg:empty { display: none; }
-#preview { position: fixed; inset: auto 16px 16px auto; width: 240px; height: 180px; border-radius: 8px;
-  display: none; box-shadow: 0 2px 12px rgba(0,0,0,.15); }
-#kpreview { position: fixed; inset: auto 16px 16px auto; width: 384px; height: 318px; border-radius: 8px;
-  display: none; box-shadow: 0 2px 12px rgba(0,0,0,.25); background: #101014; }
-.card { position: fixed; left: 0; top: 0; width: 280px; border-radius: 10px; overflow: hidden;
-  background: rgba(255,255,255,.84); backdrop-filter: blur(10px); box-shadow: 0 10px 34px rgba(70,25,15,.2);
-  opacity: 0; transition: opacity .35s; pointer-events: none; }
-.card.show { opacity: 1; }
-.card img { display: block; width: 100%; height: 170px; object-fit: cover; }
-.card .body { padding: 12px 14px 14px; }
-.card .cat { font-size: 10px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
-.card h2 { margin: 2px 0 6px; font-size: 17px; font-weight: 600; color: #23232b; }
-.card p { margin: 0; font-size: 12.5px; line-height: 1.45; color: #4d433c; }
-.card .meta { margin-top: 10px; display: flex; justify-content: space-between; font-size: 11px; color: #8a7f77; }
-#hint { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); font-size: 13px; color: #7a6f67;
-  letter-spacing: .03em; transition: opacity 1.5s; pointer-events: none; white-space: nowrap; }
-/* dark theme: noir d'ivoire, matching A@W's black & white identity */
-body[data-theme="dark"] { color: #ece6d3;
-  background: radial-gradient(ellipse at 50% 45%, #2c2c34 0%, #1f1f26 60%, #141418 100%); }
-body[data-theme="dark"] #panel { background: rgba(22,22,28,.6); border-color: rgba(255,255,255,.08); }
-body[data-theme="dark"] #panel .sub, body[data-theme="dark"] #keys, body[data-theme="dark"] #hint { color: #9b968a; }
-body[data-theme="dark"] #stats { color: #c9c3b3; }
-body[data-theme="dark"] kbd { color: #ece6d3; background: rgba(255,255,255,.1); }
-body[data-theme="dark"] button.secondary { color: #ece6d3; background: rgba(255,255,255,.1); }
-body[data-theme="dark"] button.secondary:hover { background: rgba(255,255,255,.16); }
-body[data-theme="dark"] .card { background: rgba(30,30,37,.88); box-shadow: 0 10px 34px rgba(0,0,0,.45); }
-body[data-theme="dark"] .card h2 { color: #ece6d3; }
-body[data-theme="dark"] .card p { color: #bdb6a6; }
-body[data-theme="dark"] .card .meta { color: #8a857a; }
-video { display: none; }
+#keys { margin-top: 10px; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; color: #9b968a; }
+kbd { font-family: ui-monospace, Menlo, monospace; font-size: 11px; color: #ece6d3;
+  background: rgba(255,255,255,.1); border-radius: 4px; padding: 0 5px; }

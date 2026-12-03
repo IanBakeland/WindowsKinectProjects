@@ -1,133 +1,129 @@
 // ─── Data Web wall: entry point ─────────────────────────────────────────────
-// Loaded by index.html. Connects the modules, handles the keyboard and runs the main loop:
-//   input (hands.js) → collective memory (cards.js) → GPU simulation + draw (scene.js)
-//   → cards, sound, 2D overlay, stats → watchdog bookkeeping
-import { CFG } from './config.js';
-import { THEMES } from './palette.js';
-import { CATEGORIES } from './materials.js';
-import { nodes, pointsMat, simUniforms, gpuError, COUNT, renderWeb, resizeScene } from './scene.js';
-import { hands, kinect, mouse, track, toggleTracking, updateHands } from './hands.js';
-import { updateMemory, openCard, updateCards } from './cards.js';
-import { clearSwatches } from './swatch.js';
-import { sound, toggleSound, updateSound } from './sound.js';
+// Loaded by index.html. Loads the photos, starts the WebGPU field and runs the main loop:
+//   Kinect bodies (+ mouse) → people.js (wind / gather) → particles.js (GPU) → debug overlay → watchdog
+import { CFG, MAX_PEOPLE, MOUSE_SLOT, params } from './config.js';
+import { createParticles } from './particles.js';
+import { loadPhotoTexture } from './photos.js';
+import { createPeople } from './people.js';
+import { createKinect, J } from './kinect.js';
 import { drawOverlay, resizeOverlay } from './overlay.js';
-import { watchdog, saveAppState, restoreAppState, startWatchdog, frameRendered, simulateCrash } from './watchdog.js';
-import { ui, setMsg } from './ui.js';
+import { watchdog, loadState, startWatchdog, frameRendered, simulateCrash, triggerWatchdogRecovery } from './watchdog.js';
 
-// for live tuning and tests from the DevTools console, e.g. dataWeb.uniforms.uFlow.value = 1
-window.dataWeb = { CFG, uniforms: simUniforms, watchdog, simulateCrash };
-if (gpuError) setMsg('GPU simulation failed: ' + gpuError);
+const canvas = document.getElementById('gl');
+const ui = { panel: document.getElementById('panel'), stats: document.getElementById('stats'), msg: document.getElementById('msg') };
+const setMsg = s => { ui.msg.textContent = s; };
 
-ui.soundBtn.addEventListener('click', toggleSound);
-ui.camBtn.addEventListener('click', toggleTracking);
+const kinect = createKinect(params);
+const people = createPeople(CFG);
 
-// ─── Themes: dark (noir d'ivoire) or light (blanc ivoire) ────────────────────
-function applyTheme(name) {
-  CFG.theme = name;
-  document.body.dataset.theme = name;
-  for (const c of CATEGORIES) { c.color = c.colors[name]; c.col.set(c.color); }
-  pointsMat.uniforms.uShadow.value.set(THEMES[name].shadow);
-  pointsMat.uniforms.uLight.value.set(THEMES[name].light);
-  pointsMat.uniforms.uShadowMix.value = THEMES[name].shadowMix;
-  pointsMat.uniforms.uBoost.value = THEMES[name].boost;
-  clearSwatches();
-  hands.forEach((h, i) => { if (h.open) openCard(i, h.node); });
+// A watchdog restart continues where the old window stopped: same moment in the flow, same debug view.
+const saved = loadState();
+let time = saved.time || 0;
+CFG.debug = !!saved.debug;
+if (saved.panelHidden) ui.panel.classList.add('hidden');
+if (saved.sim && !kinect.sim && params.get('kinect') !== 'off') kinect.simulate(true);
+startWatchdog({ getState: () => ({ time, debug: CFG.debug, panelHidden: ui.panel.classList.contains('hidden'), sim: kinect.sim }) });
+
+// ─── Mouse: drag on the wall to test without a Kinect (moving = wind, holding still = gather) ─
+// Only while the button is down, so a cursor left on the wall screen never gathers material.
+const mouse = { down: false, u: 0.5 };
+canvas.addEventListener('pointerdown', e => { mouse.down = true; mouse.u = e.clientX / innerWidth; });
+canvas.addEventListener('pointermove', e => { mouse.u = e.clientX / innerWidth; });
+addEventListener('pointerup', () => { mouse.down = false; });
+canvas.addEventListener('pointerleave', () => { mouse.down = false; });
+
+// ─── Keyboard (F / F11 / Esc for fullscreen are handled by main.js) ─────────
+addEventListener('keydown', e => {
+  if (e.key === 'W' && e.shiftKey) { setMsg('Simulating a frozen page: the watchdog will restart it…'); simulateCrash(); return; }
+  if (e.key === 'K' && e.shiftKey) {
+    kinect.simulate(!kinect.sim);
+    setMsg(kinect.sim ? 'Kinect simulator on: people walk past and stop.' : 'Kinect simulator off.');
+    return;
+  }
+  if (e.key.toLowerCase() === 'd') CFG.debug = !CFG.debug;
+  if (e.key.toLowerCase() === 'h') ui.panel.classList.toggle('hidden');
+});
+
+init().catch(err => {
+  console.error(err);
+  setMsg(`Could not start: ${err.message}`);
+  // Most likely the GPU (no WebGPU, driver reset): let main.js restart it, after 2 GPU failures with fewer particles.
+  setTimeout(() => triggerWatchdogRecovery(`gpu-init-failed:${err.message}`), 3000);
+});
+
+async function init() {
+  setMsg('Loading photos…');
+  const photoTexture = await loadPhotoTexture(CFG.photoSize);
+  const field = await createParticles({
+    canvas, photoTexture,
+    // the GPU was reset (driver update, sleep, crash): the device is gone, so start a fresh window
+    onDeviceLost: info => triggerWatchdogRecovery(`webgpu-device-lost:${info && info.message}`),
+  });
+  setMsg('');
+  window.dataWeb = { CFG, people, kinect, field, simulateCrash };   // live tuning in the DevTools console
+
+  const resize = () => { field.resize(); resizeOverlay(); };
+  addEventListener('resize', resize);
+  resize();
+
+  // Samples handed to people.js, reused every frame: no allocation in the render loop.
+  const pool = Array.from({ length: MAX_PEOPLE }, () => ({ slot: 0, t: 0, x: 0, z: 0 }));
+  const samples = [];
+  let last = performance.now(), lastStats = 0;
+
+  field.renderer.setAnimationLoop(() => {
+    if (watchdog.simulatedFreeze) return;   // Shift+W: stop drawing so the watchdog has something to catch
+    const now = performance.now();
+    // Capped: after a hitch, one huge step would make the fades jump. The shader clamps its spring step further.
+    const rawDt = (now - last) / 1000;
+    const dt = Math.min(Math.max(rawDt, 0), 0.1);
+    last = now;
+    time = (time + dt * CFG.field.flowSpeed) % 10000;   // loops like TouchDesigner's speed_time; floats stay precise
+    watchdog.fps += (1 / Math.max(rawDt, 1e-3) - watchdog.fps) * 0.05;
+
+    samples.length = 0;
+    if (kinect.fresh(now)) {
+      for (const b of kinect.bodies) {
+        const j = b.joints[J.SpineMid];   // the steadiest joint while walking
+        if (b.slot >= MOUSE_SLOT || !j || j[3] === 0) continue;
+        const s = pool[samples.length];
+        // Kinect camera space: x grows to the sensor's left = the right of someone facing the wall
+        s.slot = b.slot; s.t = kinect.t; s.x = (CFG.kinect.mirror ? -1 : 1) * j[0]; s.z = j[2];
+        samples.push(s);
+      }
+    }
+    if (mouse.down) {
+      const s = pool[samples.length];
+      s.slot = MOUSE_SLOT; s.t = now / 1000; s.x = (mouse.u - 0.5) * CFG.kinect.width; s.z = 2;
+      samples.push(s);
+    }
+    people.update(dt, samples, field.wall.x);
+
+    field.render(dt, time, people.slots);
+    drawOverlay(field, people, kinect);
+    if (now - lastStats > 300) { lastStats = now; updateStats(field); }   // DOM text ~3× per second
+    frameRendered(field.count);
+  });
 }
 
 // ─── Info panel ─────────────────────────────────────────────────────────────
 function kinectStatus() {
-  const people = n => `${n} ${n === 1 ? 'person' : 'people'}`, handsN = n => `${n} ${n === 1 ? 'hand' : 'hands'}`;
-  if (!CFG.kinect.use) return 'off (K)';
-  if (kinect.sim) return `simulator · ${people(track.kinectPeople || 0)} · ${handsN(track.kinectFound || 0)}`;
+  if (kinect.sim) return 'simulator';
   if (kinect.error) return 'Kinect runtime missing';
-  if (kinect.fresh(performance.now())) return `${people(track.kinectPeople || 0)} · ${handsN(track.kinectFound || 0)} · ${kinect.fps.toFixed(0)} fps`;
+  if (kinect.fresh(performance.now())) return `${kinect.fps.toFixed(0)} fps`;
   if (kinect.status === 'connected') return kinect.available ? 'connected · nobody in view' : 'bridge ok · no Kinect plugged in';
   if (kinect.status === 'connecting') return 'connecting to the bridge…';
   if (kinect.status === 'no-bridge') return 'no bridge (Windows only)';
   return kinect.status;
 }
 
-let lastStats = 0;
-function updateStats(now) {
-  if (now - lastStats < 300) return;   // text only ~3× per second: DOM text updates are not free
-  lastStats = now;
-  const remembered = nodes.filter(n => n.mem > 0.05).length;
+function updateStats(field) {
+  const seen = people.slots.filter(s => s.seen);
+  const walking = seen.filter(s => s.wind > 0.5).length, standing = seen.filter(s => s.gather > 0).length;
   ui.stats.textContent =
-    `fps          ${watchdog.fps.toFixed(0)}\n` +
-    `particles    ${(COUNT / 1000).toFixed(0)}k · ${nodes.length} materials\n` +
-    `hands        ${track.on ? track.found + ' tracked' : 'camera off'}${!track.found && mouse.inside ? ' · mouse' : ''}\n` +
-    `kinect       ${kinectStatus()}\n` +
-    `             ${CFG.kinect.mapping} · grab ${CFG.kinect.grab}\n` +
-    `remembered   ${remembered} materials\n` +
-    `sound        ${sound.on ? 'on' : 'off'}\n` +
-    `watchdog     ${watchdog.status}`;
+    `fps        ${watchdog.fps.toFixed(0)}\n` +
+    `particles  ${(field.count / 1000).toFixed(0)}k\n` +
+    `kinect     ${kinectStatus()}\n` +
+    `people     ${seen.length} · ${walking} walking · ${standing} standing\n` +
+    `watchdog   ${watchdog.status}`;
 }
-
-// ─── Keyboard (F / F11 / Esc for fullscreen are handled by main.js) ─────────
-window.addEventListener('keydown', e => {
-  if (e.key === 'W' && e.shiftKey) {
-    simulateCrash('freeze');
-    return;
-  }
-  if (e.key.toLowerCase() === 'k' && e.shiftKey) {
-    kinect.simulate(!kinect.sim);
-    if (kinect.sim) CFG.kinect.use = true;
-    setMsg(kinect.sim ? 'Kinect simulator on: simulated people wave, grab and push.' : 'Kinect simulator off.');
-    saveAppState();
-    return;
-  }
-  switch (e.key.toLowerCase()) {
-    case 'c': toggleTracking(); break;
-    case 'k': CFG.kinect.use = !CFG.kinect.use; setMsg(`Kinect ${CFG.kinect.use ? 'on' : 'off'}.`); saveAppState(); break;
-    case 'l':
-      CFG.kinect.mapping = CFG.kinect.mapping === 'wall' ? 'personal' : 'wall';
-      setMsg(CFG.kinect.mapping === 'wall' ? 'Kinect: your hands appear where you stand.' : 'Kinect: each person steers the whole screen.');
-      saveAppState(); break;
-    case 'g': {
-      const modes = ['both', 'fist', 'push'];
-      CFG.kinect.grab = modes[(modes.indexOf(CFG.kinect.grab) + 1) % modes.length];
-      setMsg({ both: 'Kinect: grab with a fist or by pushing toward the screen.', fist: 'Kinect: grab with a fist.', push: 'Kinect: grab by pushing toward the screen.' }[CFG.kinect.grab]);
-      saveAppState(); break;
-    }
-    case 'd': CFG.debug = !CFG.debug; break;
-    case 'm': CFG.mirror = !CFG.mirror; break;
-    case 'h': ui.panel.classList.toggle('hidden'); saveAppState(); break;
-    case 'r': nodes.forEach(n => { n.mem = 0; n.opens = 0; }); saveAppState(); break;
-    case 's': toggleSound(); break;
-    case 't': applyTheme(CFG.theme === 'dark' ? 'light' : 'dark'); saveAppState(); break;
-  }
-});
-
-function resize() {
-  resizeScene();
-  resizeOverlay();
-}
-window.addEventListener('resize', resize);
-resize();
-
-// ─── Main loop ──────────────────────────────────────────────────────────────
-let last = performance.now(), time = 0;
-function frame(now) {
-  if (watchdog.simulatedFreeze) return;   // Shift+W: stop the loop so the watchdog has something to catch
-  // dt is capped at 1/30 s: after a hitch (window dragged, GC pause) the physics must not take one huge step
-  const rawDt = (now - last) / 1000;
-  const dt = Number.isFinite(rawDt) && rawDt > 0 ? Math.min(1 / 30, rawDt) : 0.016;
-  last = now; time += dt;
-  if (!Number.isFinite(time) || time > 1e6) time = 0;   // float precision in the shaders degrades on huge values (~11 days)
-  // displayed fps uses the real frame time, not the capped dt (which would never show less than 30)
-  watchdog.fps += (1 / Math.max(Number.isFinite(rawDt) && rawDt > 0 ? rawDt : dt, 1e-3) - watchdog.fps) * 0.05;
-  updateHands(dt, now);
-  updateMemory(dt);
-  renderWeb(dt, time);
-  updateCards();
-  updateSound();
-  drawOverlay();
-  updateStats(now);
-  frameRendered();
-  requestAnimationFrame(frame);
-}
-
-restoreAppState();
-applyTheme(CFG.theme);
-startWatchdog();
-requestAnimationFrame(frame);
