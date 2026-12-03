@@ -1,7 +1,7 @@
 {
   "name": "data-web-wall-demo",
   "productName": "Data Web Wall Demo",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Data Web · Architect@Work particle wall (WebGPU) driven by people in front of a Kinect v2, with a multi-layer watchdog",
   "main": "main.js",
   "author": "Architect@Work",
