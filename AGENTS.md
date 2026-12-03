@@ -15,9 +15,10 @@ Kinect v2 prototypes for *Data Web*, an interactive particle wall for ARCHITECT@
 | C# (bridge, experiments) | **C# 5 only**: no `$"..."`, `?.`, `nameof`, `=>` members, `out var`, tuples | Built by `csc.exe` from .NET Framework 4 (`build.bat`), so no Visual Studio is needed. `LangVersion` 5 in the `.csproj` files enforces it. |
 | C# | Windows x64, Kinect for Windows SDK 2.0 (`%KINECTSDK20_DIR%`) | The SDK only exists for Windows on Intel/AMD. |
 | Wall JS | Native ES modules with an import map, **no bundler, no framework** | Nothing to build; runs offline. |
-| Wall dependencies | `three` r187 (WebGPU build) is **vendored** in `WallDemoKinect/vendor/three/`, the photos in `WallDemoKinect/photos/`; npm only has `electron` and `electron-builder` | Must run offline at a trade fair. Do not add CDN URLs or runtime npm packages. |
+| Wall dependencies | `three` r187 (WebGPU build) is **vendored** in `WallDemoKinect/vendor/three/`, `three` r160 (WebGL build, for the WebGL2 fallback) in `WallDemoKinect/vendor/three-webgl/`, the photos in `WallDemoKinect/photos/`; npm only has `electron` and `electron-builder` | Must run offline at a trade fair. Do not add CDN URLs or runtime npm packages. |
 | Electron | 35 (out of support, Chromium 134 with WebGPU). Upgrade only together with a test on the Kinect PC | The app runs unattended; untested upgrades are a risk. |
 | Shaders | WGSL in `src/shaders/`, run through three's `wgslFn` / `wgsl`. The main function must be the **first** declaration in its file. `MAX_PEOPLE` (8) is compile-time and must match `src/config.js` | `wgslFn` parses the first function; uniform sizes are fixed. |
+| WebGL2 fallback | `src/particles-webgl.js` + GLSL ports in `src/shaders/gl/` draw the same field on GPUs without WebGPU (e.g. Intel HD 4000: no DirectX 12). `app.js` picks it by itself; `--webgl` forces it. **A change to a WGSL shader needs the same change in its GLSL port**, and the reverse | Both paths must draw the same wall. |
 | Line endings | `.bat` and `.txt` are **CRLF** (`.gitattributes`); `.cs` are UTF-8 with BOM | `cmd.exe` misreads LF batch files. Preserve the BOM and endings when editing. |
 
 ## Architecture (short)
@@ -29,7 +30,7 @@ KinectBridge.exe (C#) ──ws://127.0.0.1:8181──▶ main.js (Electron) ─�
 - **`main.js`**: `app://` file serving, starting and restarting the bridge, watchdog layers 2 and 3 (heartbeat, crash events, seamless window swap, GPU fallback 400k→150k particles, `--points`).
 - **`preload.js`**: the only API the page gets. Keep the surface minimal; never expose Node.js.
 - **`src/app.js`**: entry point and main loop: Kinect bodies (+ mouse) → `people.update` → `field.render` → `drawOverlay` → stats → `frameRendered`.
-- **One module per concern**: `config` (all tuning), `kinect` (bridge client + simulator), `people` (pure logic: speed, wind, gather; tested in Node), `particles` (all three.js/WebGPU), `photos` (texture array), `overlay` (debug view), `watchdog`. Shaders: `particles.wgsl` (the simulation), `noise`, `folds`, `sprite`, `grade`.
+- **One module per concern**: `config` (all tuning), `kinect` (bridge client + simulator), `people` (pure logic: speed, wind, gather; tested in Node), `particles` (all three.js/WebGPU), `particles-webgl` (the same field in WebGL2), `photos` (photo pixels), `overlay` (debug view), `watchdog`. Shaders: `particles.wgsl` (the simulation), `noise`, `folds`, `sprite`, `grade`.
 
 ## Commands
 

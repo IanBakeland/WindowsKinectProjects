@@ -17,7 +17,7 @@ npm run start:kinect-sim   # simulated people, no Kinect needed (any OS)
 npm test                   # wind/gather logic test + smoke test (opens a window for a few seconds)
 ```
 
-On the Windows PC with the Kinect, build the bridge once first: double-click `kinect-bridge\build.bat` (needs the [Kinect for Windows SDK 2.0](https://www.microsoft.com/en-us/download/details.aspx?id=44561); no Visual Studio needed). The PC also needs a GPU with WebGPU (DirectX 12).
+On the Windows PC with the Kinect, build the bridge once first: double-click `kinect-bridge\build.bat` (needs the [Kinect for Windows SDK 2.0](https://www.microsoft.com/en-us/download/details.aspx?id=44561); no Visual Studio needed). A GPU with WebGPU (DirectX 12) gets the full field; older GPUs without it (such as the Intel HD 4000) get the same field in WebGL2 automatically (`src/particles-webgl.js`), with fewer particles: `--points=60000` runs at ~28 fps on an HD 4000. The panel shows which one runs (`particles 60k · WebGL2`).
 
 | Flag | Effect |
 | :--- | :--- |
@@ -26,8 +26,9 @@ On the Windows PC with the Kinect, build the bridge once first: double-click `ki
 | `--kinect-port=<port>` | bridge port (default 8181) |
 | `--no-kinect` | do not start or connect to the bridge |
 | `--points=<n>` | number of particles (default 400000); lower it for a slower GPU |
+| `--webgl` | use the WebGL2 field even where WebGPU works (to test that path) |
 
-The page also runs in a browser with WebGPU (Chrome) for design work, served from this folder by any static server. URL parameters: `?points=150000`, `?kinect=sim|ws://host:8181`. Without Electron there is no watchdog layer 2/3 and no automatic bridge start.
+The page also runs in a browser with WebGPU (Chrome) for design work, served from this folder by any static server. URL parameters: `?points=150000`, `?kinect=sim|ws://host:8181`, `?gl=webgl`. Without Electron there is no watchdog layer 2/3 and no automatic bridge start.
 
 ## Controls
 

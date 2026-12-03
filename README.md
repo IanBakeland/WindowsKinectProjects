@@ -149,15 +149,17 @@ The particle state (position, velocity, colour) never leaves the GPU.
 │   │   ├── kinect.js         connection to the Kinect Bridge + the simulator
 │   │   ├── people.js         bodies → per-person wind and gather (pure logic, tested in Node)
 │   │   ├── particles.js      WebGPU: renderer, camera, folds, compute step, sprites, colour grade
-│   │   ├── photos.js         product photos → one GPU texture array
+│   │   ├── particles-webgl.js the same field in WebGL2, for GPUs without WebGPU
+│   │   ├── photos.js         product photos → pixels for one GPU texture array
 │   │   ├── overlay.js        debug view: infrared image, movement arrows, gather rings
 │   │   ├── watchdog.js       in-page watchdog and state saving
-│   │   └── shaders/          WGSL: particles, noise, folds, sprite, grade
+│   │   └── shaders/          WGSL: particles, noise, folds, sprite, grade; gl/: their GLSL ports
 │   ├── photos/               213 product photos + photos.csv
 │   ├── kinect-bridge/        C# Kinect Bridge (Bridge.cs, Server.cs) + build.bat
 │   ├── test/                 people.test.mjs: wind/gather logic
 │   ├── scripts/smoke-test.js starts the real app and checks it draws (npm test)
-│   └── vendor/three/         three.js r187 (WebGPU build), for offline use
+│   ├── vendor/three/         three.js r187 (WebGPU build), for offline use
+│   └── vendor/three-webgl/   three.js r160 (WebGL build), for the WebGL2 field
 └── experiments/
     ├── KinectExplorer/       C#/WPF: every Kinect feature, switchable
     └── KinectTouchWall/      C#/WPF: depth-camera touch surface (+ self-check in tests/)
@@ -256,6 +258,7 @@ The macOS build is not signed with a paid Apple certificate: right-click the app
 | **Wind as drag toward the person's speed**, not a push | Particles take on the walker's speed and stop accelerating at that speed, like air being carried along. The existing spring pulls them home: a natural wake. | A force proportional to speed (particles overshoot and fly off). |
 | **The ThreeToTouchDesigner field** (WebGPU, WGSL) | The design reference is the TouchDesigner wall; this port reproduces it line by line. Reusing it keeps one look across both projects. | Keeping the previous WebGL material web (a different look); TouchDesigner itself (licence, Windows/Mac machine with TD). |
 | **WebGPU instead of WebGL** | Compute shaders and storage buffers: 400k particles with photo sampling per frame. | WebGL ping-pong textures (the previous version: 200k particles, simpler maths). |
+| **A WebGL2 fallback of the same field** | The test PC's Intel HD 4000 (2012) has no DirectX 12 or Vulkan driver, so Chromium offers it no WebGPU at all; forcing WebGPU through its experimental Direct3D 11 mode only drew a black screen. WebGL2 runs on it, as the older WebGL wall already showed. So the field also exists as WebGL2 (`particles-webgl.js`, GLSL ports of the WGSL shaders, same maths and seeds), chosen automatically when WebGPU is missing. **WebGPU stays the target for the real installation**: compute shaders update the particles without a fragment pass per frame, storage buffers feed the sprites directly, and the photo sampling scales to 400k particles. The WebGL2 version needs three textures written per frame, has no compute, and is meant for old or weak GPUs (60k particles on the HD 4000). | Only WebGPU (black screen on older PCs); only WebGL2 (gives up the headroom of WebGPU on the exhibition PC); WebGPU in Chromium's CPU fallback (SwiftShader, far too slow). |
 | **Separate C# bridge** | Isolation (a Kinect crash does not stop the wall), no native Node add-ons, the wall runs on any OS. | Node add-on for the Kinect (unmaintained, needs C++ build tools). |
 | **C# 5 + `build.bat`** | Builds on any Windows PC without Visual Studio. | C++ (more complex), newer C# (needs the .NET SDK). |
 | **Everything offline** (`vendor/`, `photos/`, `app://`) | Trade-fair networks are unreliable; `app://` serves files without a local web server (no firewall prompt). | CDN, local HTTP server. |
@@ -265,7 +268,7 @@ The macOS build is not signed with a paid Apple certificate: right-click the app
 ### Limitations and known challenges
 
 - **GPU load.** The field is far heavier than the previous web. Measured on an Apple M4 (base GPU): ~33 fps at 400k particles with people present, ~44 fps at 150k, ~100 fps at 20k. About 40 % of the frame is drawing the sprites (fill rate), the rest is the compute shader. A desktop GPU in the Kinect PC is expected to be faster, but **this is not measured yet**; `--points` and the automatic 150k fallback are there for that.
-- **WebGPU on the Kinect PC** depends on its GPU and driver (Windows needs DirectX 12). If it is missing, the page says so and the watchdog keeps retrying.
+- **WebGPU on the Kinect PC** depends on its GPU and driver (Windows needs DirectX 12). Without it the wall switches to its WebGL2 version (same field, GLSL ports of the shaders), which needs fewer particles: an Intel HD 4000 draws 60k at ~28 fps. The first start compiles the shaders for ~15 s on such a GPU; later starts use Chromium's shader cache.
 - **The Kinect v2 is discontinued** and Windows-only. Only the bridge depends on it: a newer depth sensor needs a new bridge that sends the same JSON.
 - **Tracking at the edges.** People entering the 70° view are tracked after a few frames, so a fast walker at the very edge may make wind slightly late.
 - **Electron 35 is out of support.** Upgrade together with a test on the Kinect PC.
@@ -293,7 +296,9 @@ The macOS build is not signed with a paid Apple certificate: right-click the app
 | Start to first frame | 0.4 s | 0.7 s (213 photos + shader compile) |
 | `vendor/` size | 26.7 MB (three, MediaPipe, hand model) | 3.7 MB (three) + 11 MB photos |
 
-**Not tested:** anything with a real Kinect v2 and the bridge on Windows (no Windows PC was available), WebGPU on the exhibition PC, the Windows installer. Run `build.bat`, `npm start` and the debug view on the Kinect PC before the event.
+**Tested on Windows** (Windows 11, Intel HD 4000, real Kinect v2, Electron 35): the bridge builds with `build.bat` and delivers frames; the wall falls back to WebGL2 by itself and draws 60k particles at ~28 fps; gather with the simulator; `npm test` passes.
+
+**Not tested:** WebGPU on a Windows GPU that has it (the exhibition PC), the Windows installer. Run `build.bat`, `npm start` and the debug view on the Kinect PC before the event.
 
 ---
 
