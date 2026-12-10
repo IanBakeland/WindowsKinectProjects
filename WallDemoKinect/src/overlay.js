@@ -76,7 +76,8 @@ function drawKinectView(people, kinect) {
     kctx.fillText(`${label(b.slot)} ${b.p[2].toFixed(1)} m  ${s ? s.speed.toFixed(2) + ' m/s ' + state(s) : ''}`, x + 12, y - 12);
   }
   kctx.fillStyle = '#c9c3b3';
-  kctx.fillText(kinect.sim ? 'SIMULATOR · infrared' : `Kinect infrared · ${kinect.fps.toFixed(0)} fps`, 10, H - 10);
+  const source = kinect.sim ? 'SIMULATOR · infrared' : kinect.status === 'camera' ? 'webcam' : 'Kinect infrared';
+  kctx.fillText(kinect.sim ? source : `${source} · ${kinect.fps.toFixed(0)} fps`, 10, H - 10);
   if (!ir) kctx.fillText('waiting for the infrared image…', 10, 20);
 }
 

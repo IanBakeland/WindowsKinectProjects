@@ -3,6 +3,7 @@
 // Kinect Bridge (kinect-bridge/, Windows). Received through Electron (preload: window.kinectBridge), or
 // straight over a WebSocket in a browser (?kinect=ws://host:8181).
 // ?kinect=sim (or Shift+K) plays simulated people instead, to test everything without a Kinect.
+// ?kinect=camera finds people in a webcam image instead (camera.js, MediaPipe).
 // Message format: see "Bridge messages" in README.md. The simulator below must send the same messages.
 
 export function createKinect(params) {
@@ -44,7 +45,15 @@ export function createKinect(params) {
   const parse = text => { try { handle(JSON.parse(text)); } catch (_) {} };
 
   const param = params.get('kinect') || '';
-  if (window.kinectBridge) {
+  if (param === 'camera') {
+    // loaded only here: MediaPipe is ~15 MB of WebAssembly that a Kinect wall never needs
+    k.status = 'starting the camera…';
+    import('./camera.js').then(m => m.startCamera(handle)).then(sendToCamera => {
+      k.status = 'camera';
+      send = sendToCamera;
+      if (wantPreview) send({ cmd: 'preview', on: true });
+    }).catch(err => { console.error(err); k.status = `camera failed: ${err.message}`; });
+  } else if (window.kinectBridge) {
     // Electron: main.js starts the bridge and relays it
     window.kinectBridge.onMessage(parse);
     window.kinectBridge.onStatus(s => { k.status = s.status; });

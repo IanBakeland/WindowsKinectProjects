@@ -12,10 +12,14 @@ const {
   protocol,
   session,
   powerSaveBlocker,
+  systemPreferences,
 } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { spawn } = require('child_process');
+
+// --camera: people from the webcam (src/camera.js) instead of the Kinect, e.g. to test on a Mac
+const CAMERA = process.argv.includes('--camera');
 
 // ─── Chromium / GPU Stability Flags for 24/7 Exhibition Wall ────────────────
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
@@ -50,6 +54,8 @@ const MIME_TYPES = {
   '.csv': 'text/csv; charset=utf-8',
   '.jpg': 'image/jpeg',
   '.webp': 'image/webp',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.wasm': 'application/wasm',   // MediaPipe (--camera): streaming compilation needs this type
 };
 
 // ─── Watchdog Configuration & State ─────────────────────────────────────────
@@ -96,6 +102,7 @@ function buildAppUrl() {
   params.set('points', String(watchdogState.particles));
   params.set('restarts', String(watchdogState.restartCount));
   if (process.argv.includes('--kinect-sim')) params.set('kinect', 'sim');   // simulated people, to test without a Kinect
+  if (CAMERA) params.set('kinect', 'camera');   // people from the webcam (MediaPipe), to test without a Kinect
   // WebGL2 field even where WebGPU works; the dist:win:webgl build bakes forceWebgl into package.json
   if (watchdogState.forceWebgl) params.set('gl', 'webgl');
   return `app://bundle/index.html?${params.toString()}`;
@@ -339,13 +346,13 @@ ipcMain.on('watchdog:log', (_event, { level = 'info', message = '', meta = {} } 
 // and reads where people are (and, for the debug view, an infrared image) from it over a local WebSocket;
 // every message goes to the wall window over IPC (also to a replacement window, so a swap keeps the Kinect).
 //   --kinect-host=192.168.1.20  use the bridge on another computer (start-bridge-for-other-computer.bat)
-//   --no-kinect                 do not start or connect to the bridge
+//   --no-kinect                 do not start or connect to the bridge (nor does --camera)
 const cliArg = name => {
   const a = process.argv.find(s => s.startsWith(`--${name}=`));
   return a ? a.slice(name.length + 3) : null;
 };
 const KINECT = {
-  enabled: !process.argv.includes('--no-kinect'),
+  enabled: !process.argv.includes('--no-kinect') && !CAMERA,
   host: cliArg('kinect-host') || process.env.KINECT_HOST || '127.0.0.1',
   port: Number(cliArg('kinect-port') || 8181),
   child: null,
@@ -457,9 +464,12 @@ app.whenReady().then(() => {
     }
   });
 
-  // 2. The page needs no camera or microphone: only fullscreen is allowed
-  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => callback(permission === 'fullscreen'));
-  session.defaultSession.setPermissionCheckHandler((_webContents, permission) => permission === 'fullscreen');
+  // 2. The page needs no camera or microphone: only fullscreen is allowed, and the camera with --camera
+  const allowed = permission => permission === 'fullscreen' || (CAMERA && permission === 'media');
+  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => callback(allowed(permission)));
+  session.defaultSession.setPermissionCheckHandler((_webContents, permission) => allowed(permission));
+  // macOS asks the user once per app before any page can use the camera
+  if (CAMERA && process.platform === 'darwin') systemPreferences.askForMediaAccess('camera').catch(() => {});
 
   // 3. Prevent display sleep / screensaver during operation
   powerSaveId = powerSaveBlocker.start('prevent-display-sleep');

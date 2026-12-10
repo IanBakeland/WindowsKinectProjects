@@ -1,7 +1,7 @@
 // ─── Tuning ─────────────────────────────────────────────────────────────────
 // Every number that shapes how the wall looks and reacts lives here.
 // Live tuning from the DevTools console: window.dataWeb.CFG (most values apply on the next frame).
-// URL parameters, set by main.js: ?points=400000 · ?restarts=N · ?kinect=sim|ws://host:8181
+// URL parameters, set by main.js: ?points=400000 · ?restarts=N · ?kinect=sim|camera|ws://host:8181
 
 export const params = new URLSearchParams(location.search);
 
