@@ -10,7 +10,7 @@ Prototypes and test tools made with a **Microsoft Kinect v2 (Xbox One)** for *Da
 
 **What is it?** *Data Web* is a large wall of **400,000 particles** that form slowly drifting clouds of A@W product photos. The wall reacts to the people in front of it, seen by a Kinect v2:
 - **Walking past**, the particles move with you, like the wind you make.
-- **Standing still**, the material in front of you gathers into one dense shape, so the product shows clearly.
+- **Standing still**, a material (a product cut out of its photo) is built from particles in front of you, so the product shows clearly. While nobody is there, the wall forms one by itself now and then.
 - Walk on, and the shape dissolves back into the flow.
 
 **What problem does it address?** At a trade fair, visitors walk past hundreds of stands and rarely stop for a screen. *Data Web* reacts to what people already do (walking, stopping), so it needs no app, no touch, no gesture and no instructions. Up to six people can play at once, at any height.
@@ -148,18 +148,24 @@ The particle state (position, velocity, colour) never leaves the GPU.
 │   │   ├── app.js            entry point: main loop, keys, mouse, info panel
 │   │   ├── config.js         every tuning value (CFG) and URL parameter
 │   │   ├── kinect.js         connection to the Kinect Bridge + the simulator
-│   │   ├── people.js         bodies → per-person wind and gather (pure logic, tested in Node)
-│   │   ├── particles.js      WebGPU: renderer, camera, folds, compute step, sprites, colour grade
-│   │   ├── particles-webgl.js the same field in WebGL2, for GPUs without WebGPU
-│   │   ├── photos.js         product photos → pixels for one GPU texture array
+│   │   ├── camera.js         webcam instead of a Kinect (--camera); detector.worker.js runs MediaPipe
+│   │   ├── people.js         bodies → per-person wind and gather, the ambient visitor (pure logic, tested in Node)
+│   │   ├── particles.js      WebGPU field (TouchWall's particle system): renderer, camera, one frame
+│   │   ├── web.js, reveal.js the web and the materials: compute step + sprites (folds.js: fold light)
+│   │   ├── network.js        people → hand data for the shaders (materials.js: which material, links.js: bridges)
+│   │   ├── compositor.js     grade → materials over the web → bloom, and the density for the physics
+│   │   ├── library.js        photos, cut-outs, depth maps and colours for the WebGPU field
+│   │   ├── particles-webgl.js a simpler field in WebGL2 (the previous one), for GPUs without WebGPU
+│   │   ├── photos.js         product photos → pixels for the WebGL2 field
 │   │   ├── overlay.js        debug view: infrared image, movement arrows, gather rings
 │   │   ├── watchdog.js       in-page watchdog and state saving
-│   │   └── shaders/          WGSL: particles, noise, folds, sprite, grade; gl/: their GLSL ports
-│   ├── photos/               213 product photos + photos.csv
+│   │   └── shaders/          WGSL: particles, sim, reveal, composite, density, glow, sprite, noise, folds, grade; gl/: the WebGL2 field
+│   ├── photos/               213 product photos + photos.csv, groups.csv, colors.csv, cutout/, depth/
 │   ├── kinect-bridge/        C# Kinect Bridge (Bridge.cs, Server.cs) + build.bat
 │   ├── test/                 people.test.mjs: wind/gather logic
 │   ├── scripts/smoke-test.js starts the real app and checks it draws (npm test)
-│   ├── vendor/three/         three.js r187 (WebGPU build), for offline use
+│   ├── vendor/three/         three.js r187 (WebGPU build + the blur addon), for offline use
+│   ├── vendor/mediapipe/     MediaPipe Tasks Vision + person detector model (--camera only)
 │   └── vendor/three-webgl/   three.js r160 (WebGL build), for the WebGL2 field
 └── experiments/
     ├── KinectExplorer/       C#/WPF: every Kinect feature, switchable
@@ -167,8 +173,8 @@ The particle state (position, velocity, colour) never leaves the GPU.
 ```
 
 **Where does new code go?**
-- How people affect the field: the rules in `people.js`, the effect in `shaders/particles.wgsl`, the numbers in `config.js`.
-- The look of the field: `shaders/particles.wgsl` and `CFG.field`.
+- How people affect the field: the rules in `people.js` and `network.js`, the effect in `shaders/particles.wgsl`, `sim.wgsl` (wake) and `reveal.wgsl` (materials), the numbers in `config.js`.
+- The look of the field: `shaders/particles.wgsl`, `composite.wgsl` and `CFG.field`.
 - New data from the Kinect: add it to `Bridge.cs` **and** to the simulator in `kinect.js`, and document it in *Bridge messages* in `WallDemoKinect/README.md`.
 - A new experiment gets its own folder in `experiments/`.
 
@@ -303,15 +309,17 @@ The macOS build is not signed with a paid Apple certificate: right-click the app
 
 **Tested on Windows** (Windows 11, Intel HD 4000, real Kinect v2, Electron 35): the bridge builds with `build.bat` and delivers frames; the wall falls back to WebGL2 by itself and draws 60k particles at ~28 fps; gather with the simulator; `npm test` passes.
 
-**Not tested:** WebGPU on a Windows GPU that has it (the exhibition PC), the Windows installer. Run `build.bat`, `npm start` and the debug view on the Kinect PC before the event.
+**TouchWall's particle system** (Dec 2026, macOS, Apple M-series, Electron 35): the WebGPU field with 400k + 480k particles runs at ~55 fps; materials form at the simulator's standing people and by themselves when nobody is there; walkers leave a wake; `--webgl` still draws the WebGL2 field. The webcam path was tested with a generated video stream (MediaPipe loads offline, ~8 results/s in its worker, the wall stays ~50 fps), **not yet with a real camera and real people**.
+
+**Not tested:** WebGPU on a Windows GPU that has it (the exhibition PC; TouchWall's field needs more of the GPU than the previous one: 880k particles plus bloom), the Windows installer. Run `build.bat`, `npm start` and the debug view on the Kinect PC before the event.
 
 ---
 
 ## 10. Development notes
 
 - **Bridge and simulator stay in sync.** The message format (`hello`, `frame`, `ir`) is in [WallDemoKinect/README.md](WallDemoKinect/README.md#bridge-messages).
-- **`MAX_PEOPLE`** (8: Kinect slots 0–5, mouse 6) must match in `src/config.js` and `src/shaders/particles.wgsl`; the shader packs 4 people per `mat4` uniform.
-- **`particles.wgsl`**: the main function must stay first in the file (`wgslFn` parses the first declaration).
+- **`MAX_PEOPLE`** (8: Kinect slots 0–5, mouse 6, ambient visitor 7) must match `MAX_TOUCHES` in `src/shaders/sim.wgsl`; the shaders pack 4 people per `mat4` uniform. In the WGSL files a "touch" or "hand" is a person (the names come from TouchWall).
+- **WGSL files**: the main function must stay first in each file (`wgslFn` parses the first declaration).
 - **Live tuning:** DevTools (Ctrl+Shift+I) → `dataWeb.CFG.people.windDrag = 4`, `dataWeb.CFG.field.blobs = 3`.
 - **Saved state** lives in localStorage under `aaw_wall_state_v2`. The old `aaw_wall_watchdog_state_v1` (collective memory of the previous material web) is removed on start: that feature no longer exists.
 
@@ -332,6 +340,7 @@ The macOS build is not signed with a paid Apple certificate: right-click the app
 ### Third-party code
 
 - [Three.js](https://github.com/mrdoob/three.js) r187, MIT License (`WallDemoKinect/vendor/three/LICENSE`)
+- [MediaPipe Tasks Vision](https://www.npmjs.com/package/@mediapipe/tasks-vision) 1.3.0 + EfficientDet-Lite0, Apache License 2.0 (`WallDemoKinect/vendor/mediapipe/LICENSE`)
 - Simplex noise in `noise.wgsl`: Ashima Arts / Stefan Gustavson, MIT License
-- Particle shaders: ported from the TouchDesigner project `AW_materiaalmuur.9.toe` via ThreeToTouchDesigner
+- WebGPU particle shaders, cut-outs and depth maps: from TouchWall, a port of the TouchDesigner project `Particle_Web_Final.toe`; the WebGL2 field's shaders: from `AW_materiaalmuur.9.toe` via ThreeToTouchDesigner
 - Kinect for Windows SDK 2.0: Microsoft, not included in this repository

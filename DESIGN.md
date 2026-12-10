@@ -2,15 +2,15 @@
 
 How the *Data Web* wall looks, moves and responds to people, and how to change it without losing its identity. Every value below is taken from the code; the file named in each section is where it lives.
 
-**Design reference.** The particle look comes from the TouchDesigner project `AW_materiaalmuur.9.toe`, through its web port *ThreeToTouchDesigner*. The shaders in `WallDemoKinect/src/shaders/` are simplified copies of that port. There is no Figma file. When this document and the TouchDesigner look disagree, the TouchDesigner look wins.
+**Design reference.** The particle look comes from the designer's TouchDesigner project `Particle_Web_Final.toe`, through its web port *TouchWall* (Dec 2026; before that, `AW_materiaalmuur.9.toe` via *ThreeToTouchDesigner*, which the WebGL2 field still shows). The WGSL shaders in `WallDemoKinect/src/shaders/` are copies of TouchWall's, without its touch, phone and word parts. There is no Figma file. When this document and the TouchDesigner look disagree, the TouchDesigner look wins.
 
 ## 1. Concept in one sentence
 
-A calm field of A@W product photos, made of 400,000 particles, that **moves with the people walking past** and **gathers the material in front of anyone who stops**. The wall is the interface: there is no menu, no button, no touch and no instruction screen.
+A calm field of A@W product photos, made of 400,000 particles, that **moves with the people walking past** and **builds a material in front of anyone who stops**. The wall is the interface: there is no menu, no button, no touch and no instruction screen.
 
 Design principles, in order of priority:
 1. **Material first.** The only colours on the wall come from the product photos. The particles show the material; they are not decoration.
-2. **Calm by default, alive when people pass.** Without visitors the forms drift slowly (periods of 30 s to 3 min). A walker leaves a wake; a person who stops gets a dense shape of material.
+2. **Calm by default, alive when people pass.** Without visitors the forms drift slowly (periods of 30 s to 3 min). A walker leaves a wake; a person who stops gets a material. With nobody there, the wall forms one by itself now and then.
 3. **No learning needed.** Walking and standing are things everyone already does. Nobody has to raise a hand, make a gesture or know the wall is interactive.
 4. **Works for everyone at once.** Up to 6 people, at any height, including wheelchair users and children: only where you are on the floor counts.
 5. **Never a blank screen.** Failures are handled out of sight (watchdog, see README.md).
@@ -27,13 +27,17 @@ Design principles, in order of priority:
 
 The wall is 6 m wide in the field's own units (`CFG.field.wallWidth`); its height follows the screen's aspect ratio. The camera exactly fits that width (40° horizontal field of view).
 
-- **Forms** (`blobs` 5): large organic clouds, together holding 93 % of the particles. Each drifts on its own slow path, turns, breathes, tilts in depth, and shows one product photo mapped across it.
-- **Photo cycle** (`imageCycle` 20 s): each form moves on to another photo at its own moment. The new photo grows in as flowing regions (a slow noise "wipe"), never as a cut.
+Values below are the WebGPU field (`CFG.field`); the WebGL2 field (`CFG.webgl`) keeps the earlier ones (5 forms, 20 s cycle, 2.4 px points, no bloom).
+
+- **Forms** (`blobs` 6): large organic clouds, together holding 88 % of the particles. Each drifts on its own slow path, turns, breathes, tilts in depth, and shows one product photo mapped across it.
+- **Photo cycle** (`imageCycle` 12 s): each form moves on to another photo at its own moment. The new photo grows in as flowing regions (a slow noise "wipe"), never as a cut.
 - **Overlaps**: where forms meet, each particle picks a form by weight and mixes in 15 % of the second strongest, so photos flow into each other.
-- **Web**: the other 7 % of the particles drift across the whole wall in seven faint bands (`webAlpha` 0.1).
+- **Web**: the other 12 % of the particles drift across the whole wall in faint bands (`webAlpha` 0.26).
 - **Organic warp, edge dust, shimmer, 3D turbulence**: one shared, slowly evolving noise field bends all forms; particles beyond 1.2 sigma stream outward and fade.
 - **Folds**: ridged noise rendered into a 768 × 320 texture once per frame acts as fabric folds. Crests catch light, creases fall into shadow (`shading` 0.7).
-- **Sprites**: every particle is a tiny lit sphere (`pointSize` 2.4 px at 1280 px wide) multiplied by its colour.
+- **Sprites**: every web particle is a soft glowing point (`glow.wgsl`, `pointSize` 3.8 px at 1280 px wide); material particles are small crisp lit spheres (`sprite.wgsl`, 1.9 px) so the product stays sharp.
+- **Materials** (`CFG.reveal`): a product photo without its background (`photos/cutout/`), 1.7 m tall, built from its own 480,000 particles that stream out of the person's spot. A depth map per product (`photos/depth/`) gives it volume shading. The web behind it darkens a little (`backing` 0.6) so it reads clearly.
+- **Bloom** (`bloom` 0.35): a soft glow around bright particles.
 - **Grade**: vibrance 0.6 (lifts muted materials such as stone, linen and metal), soft S-curve contrast 0.25, warmth 0.04, exposure 0.1.
 
 ## 4. Interaction: walking and standing
@@ -42,16 +46,18 @@ People are tracked as **one point each** on the floor: from the first frame they
 
 | What a person does | What the wall does | Values (`CFG.people`) |
 | :--- | :--- | :--- |
-| **Walks past** | **Wind**: particles around the person are dragged toward the person's speed, with a little gusty swirl. The spring that holds every particle pulls it back afterwards, so a walker leaves a wake that settles in 1–2 s. | wind starts at `walkMin` 0.25 m/s, full at `walkFull` 0.9 m/s; field `windRadius` 1.8 m (1.6× taller than wide, like a person); `windDrag` 8 /s; `windBoost` 2.6× the walker's speed |
-| **Stands still** | **Gather**: after a moment, the material of the form behind the person assembles into a dense shape in front of them: a few merged lobes, with loose particles floating around it. The photo reads clearly in it. | standing = slower than `stillSpeed` 0.15 m/s for `stillDelay` 0.5 s; builds up in `attack` 1.6 s; shape `gatherRadius` 1.0 m at height `gatherY` −0.1 m |
-| **Walks on or leaves** | The shape dissolves back into the flow. | `release` 2.5 s |
+| **Walks past** | **Wake**: particles around the person are dragged along with them, with turbulence; a fast walker also pushes them aside. The spring that holds every particle pulls it back afterwards. | wind starts at `walkMin` 0.25 m/s, full at `walkFull` 0.9 m/s; `CFG.physics.wake` 1.0, `wakeRadius` 0.9 m |
+| **Stands still** | **Material**: after a moment, a product is built in front of them from particles that stream out of their spot, in colours that match the web there (`materials.js`). It stays where it formed, even if the person sways. | standing = slower than `stillSpeed` 0.15 m/s for `stillDelay` 0.5 s; forms in `formTime` 2 s; 1.7 m, above `gatherY` −0.1 m |
+| **Two people with a material** | A bridge of web particles grows between them. | `CFG.connect`: closer than 7 m, grows in 3.5 s |
+| **Walks on or leaves** | The material flows back into the web. | `release` 4.5 s |
+| **Nobody there** | An invisible visitor stands still at a random spot: a material forms by itself, stays, and flows back. It leaves as soon as someone is in view. | `ambient`: after `gap` 5 s, for `hold` 12 s, over `spread` 0.8 of the width |
 
-- **Why the wake is this strong:** with the first values (`windRadius` 1.3, `windDrag` 6, `windBoost` 1.8) a walker only stirred the field around them: too subtle to notice in passing. The wider, stronger wake sweeps visible streams across the wall and still settles smoothly, because it is drag toward the walker's speed, not a push (compared in the simulator, Dec 2026).
-- **Why the shape builds up slowly:** a larger shape (`gatherRadius` 1.0) draws material from further away; with `attack` 1.6 s it arrives calmly instead of as a burst.
+- **Why the wake has its own radius:** TouchWall's wake followed a hand on the wall (0.45 m); a walking body is bigger, so `wakeRadius` is twice that. In the WebGL2 field the older wind values apply (`windRadius`, `windDrag`, `windBoost`).
+- **Why the ambient visitor:** an empty wall that only drifts never shows what it is about. A material forming by itself, calmly and rarely, invites people to stop.
 - **Why the delay before gathering:** people slow down and turn their heads while walking. Gathering only after 0.5 s of real standing keeps the wall calm for passers-by and makes the shape feel like an answer to *stopping*.
 - **Why speed over the floor, not just sideways:** someone walking straight toward the wall is moving, not standing, so they make no shape until they stop.
 - **Body sway** while standing is about 0.05 m/s, and the Kinect's joint noise about 1 cm. Both are well below `stillSpeed`; `velocitySmooth` (0.25 s) filters the noise before it becomes speed.
-- **The shape trails the person** a little (`follow` 0.15 s), so it never moves rigidly.
+- **Webcam** (testing only, `--camera`): no depth, so only sideways movement counts (see WallDemoKinect/README.md).
 - **Mouse** (testing only): drag on the wall. Moving is wind, holding still is gather. It only counts while the button is held, so a cursor left on the wall screen never gathers material.
 
 ## 5. Colour
@@ -95,10 +101,10 @@ For staff, to set up and calibrate the Kinect on site:
 | What | Value | Where |
 | :--- | :--- | :--- |
 | Form drift | 0.45 m, periods ~40–90 s | `config.js` `drift`, `particles.wgsl` `makeForm` |
-| Particle spring | 0.8–2.0 rad/s per particle, critically damped (`response` 1, `damping` 1) | `particles.wgsl` |
-| Colour changes | ~0.7 s, small changes almost instantly so photos stay sharp | `particles.wgsl` `COLOR_TIME` |
-| Gather / dissolve | 1.5 s / 2.5 s | `config.js` |
-| Physics step | at most 1/30 s per step; frame time capped at 0.1 s | `particles.wgsl`, `app.js` |
+| Particle spring | 0.8–2.0 rad/s per particle, a little overshoot (`response` 1, `damping` 0.65) | `sim.wgsl` |
+| Colour changes | ~0.7 s, small changes almost instantly so photos stay sharp | `sim.wgsl` `COLOR_TIME` |
+| Material forms / flows back | 2 s (+ 1 s travel) / 4.5 s | `config.js` `CFG.reveal` |
+| Physics step | at most 1/30 s per step; frame time capped at 0.1 s | `sim.wgsl`, `app.js` |
 
 All motion is computed per frame on the GPU from time and the person slots. There are no animation libraries and no CSS animations on the wall. **Keep motion slow and continuous.** Flashes, bounces, shakes or anything that pops are against the concept.
 
@@ -118,6 +124,6 @@ Known gaps (not implemented):
 
 - **Feel of the interaction:** `CFG.people` in `src/config.js`. Try values live first in DevTools (Ctrl+Shift+I), e.g. `dataWeb.CFG.people.windDrag = 4`. Check with the simulator (`npm run start:kinect-sim`, **D**) and then on site with real people.
 - **Kinect placement:** `CFG.kinect.width` (metres of floor across the wall) and `CFG.kinect.mirror`. Calibrate on site: walk from one edge of the view to the other and check that your marker (D) follows you across the whole wall.
-- **The image:** `CFG.field` (the TouchDesigner parameters). Changing the shaders: `src/shaders/particles.wgsl` (keep the main function first in the file; `MAX_PEOPLE` must match `src/config.js`).
-- **Photos:** replace the JPGs and `photos/photos.csv` (`id,file,…`, sorted by id). Every photo becomes a 512 × 512 layer, about 1 MB of GPU memory each.
+- **The image:** `CFG.field`, `CFG.reveal` (the TouchDesigner parameters). Changing the shaders: `src/shaders/*.wgsl` (keep the main function first in each file; `MAX_TOUCHES` in `sim.wgsl` must match `MAX_PEOPLE` in `src/config.js`).
+- **Photos:** replace the JPGs and `photos/photos.csv` (`id,file,…`, sorted by id), and give every photo a cut-out and a depth map with the same id (`photos/cutout/`, `photos/depth/`, made in TouchWall) and a row in `colors.csv`. Every image becomes a 512 × 512 layer, about 1 MB of GPU memory each.
 - **Checklist before committing a visual change:** the simulator with several people walking and standing (**D** on), a gathered shape near the screen edge, a run at `--points=150000` (the GPU fallback), and `npm test`.
