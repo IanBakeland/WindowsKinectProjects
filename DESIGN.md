@@ -57,6 +57,7 @@ People are tracked as **one point each** on the floor: from the first frame they
 - **Why the delay before gathering:** people slow down and turn their heads while walking. Gathering only after 0.5 s of real standing keeps the wall calm for passers-by and makes the shape feel like an answer to *stopping*.
 - **Why speed over the floor, not just sideways:** someone walking straight toward the wall is moving, not standing, so they make no shape until they stop.
 - **Body sway** while standing is about 0.05 m/s, and the Kinect's joint noise about 1 cm. Both are well below `stillSpeed`; `velocitySmooth` (0.25 s) filters the noise before it becomes speed.
+- **Sound** (`src/sound.js`, `sound.json`): the room has a soft breathing drone. A walker brings a soft rush of air that moves with them across the speakers (about 7 dB louder on their side) while the drone dips a little; standing brings a quiet note for that part of the wall, and a bell rings where a material starts to form. Sound follows the same rule as the image: slow, soft, never a signal anyone has to react to.
 - **Webcam** (testing only, `--camera`): no depth, so only sideways movement counts (see WallDemoKinect/README.md).
 - **Mouse** (testing only): drag on the wall. Moving is wind, holding still is gather. It only counts while the button is held, so a cursor left on the wall screen never gathers material.
 
@@ -114,7 +115,7 @@ What the design does:
 - **No touch, no gesture, no precise pointing.** Walking and standing are enough.
 - **Height does not matter.** Only the floor position counts, so children, tall people and wheelchair users get the same response.
 - **Several people at once**, each with their own wake and their own shape.
-- **No sound and no text** that a visitor would need.
+- **No text, and nothing depends on hearing.** The sound adds to what the wall shows; with it muted (**S**) nothing is lost.
 
 Known gaps (not implemented):
 - `prefers-reduced-motion` is not respected: the wall always moves. It is an ambient installation, not a page people have to read.
@@ -125,5 +126,6 @@ Known gaps (not implemented):
 - **Feel of the interaction:** `CFG.people` in `src/config.js`. Try values live first in DevTools (Ctrl+Shift+I), e.g. `dataWeb.CFG.people.windDrag = 4`. Check with the simulator (`npm run start:kinect-sim`, **D**) and then on site with real people.
 - **Kinect placement:** `CFG.kinect.width` (metres of floor across the wall) and `CFG.kinect.mirror`. Calibrate on site: walk from one edge of the view to the other and check that your marker (D) follows you across the whole wall.
 - **The image:** `CFG.field`, `CFG.reveal` (the TouchDesigner parameters). Changing the shaders: `src/shaders/*.wgsl` (keep the main function first in each file; `MAX_TOUCHES` in `sim.wgsl` must match `MAX_PEOPLE` in `src/config.js`).
+- **Sound:** export a new `sound.json` from the Data Web sound tool. How people play it (panning, a walker's loudness, the drone's dip) is at the top of `src/sound.js`; check it with the simulator on stereo speakers: a walker must be heard moving from one side to the other.
 - **Photos:** replace the JPGs and `photos/photos.csv` (`id,file,…`, sorted by id), and give every photo a cut-out and a depth map with the same id (`photos/cutout/`, `photos/depth/`, made in TouchWall) and a row in `colors.csv`. Every image becomes a 512 × 512 layer, about 1 MB of GPU memory each.
 - **Checklist before committing a visual change:** the simulator with several people walking and standing (**D** on), a gathered shape near the screen edge, a run at `--points=150000` (the GPU fallback), and `npm test`.

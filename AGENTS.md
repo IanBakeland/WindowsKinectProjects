@@ -29,17 +29,18 @@ KinectBridge.exe (C#) ──ws://127.0.0.1:8181──▶ main.js (Electron) ─�
 
 - **`main.js`**: `app://` file serving, starting and restarting the bridge, watchdog layers 2 and 3 (heartbeat, crash events, seamless window swap, GPU fallback 400k→150k particles, `--points`).
 - **`preload.js`**: the only API the page gets. Keep the surface minimal; never expose Node.js.
-- **`src/app.js`**: entry point and main loop: Kinect bodies (+ mouse) → `people.update` → `field.render` → `drawOverlay` → stats → `frameRendered`.
-- **One module per concern**: `config` (all tuning), `kinect` (bridge client + simulator), `camera` + `detector.worker` (webcam people via MediaPipe, `--camera`), `people` (pure logic: speed, wind, gather, ambient visitor; tested in Node), `particles` (the WebGPU field: wires `web`, `reveal`, `network`, `compositor`, `library`, `folds`), `materials` + `links` (pure logic from TouchWall: which material, bridges), `particles-webgl` (the WebGL2 field), `photos` (photo pixels for WebGL2), `overlay` (debug view), `watchdog`. Shaders: `particles.wgsl` (the web), `sim.wgsl` (shared physics, the wake), `reveal.wgsl` (materials), `composite`, `density`, `glow`, `sprite`, `noise`, `folds`, `grade`. They come from TouchWall, which ports TouchDesigner: keep names, constants and hash salts (`hashU`/`rnd` in `materials.js` must give the same numbers as `particles.wgsl`).
+- **`src/app.js`**: entry point and main loop: Kinect bodies (+ mouse) → `people.update` → `field.render` + `sound.update` → `drawOverlay` → stats → `frameRendered`.
+- **One module per concern**: `config` (all tuning), `kinect` (bridge client + simulator), `camera` + `detector.worker` (webcam people via MediaPipe, `--camera`), `people` (pure logic: speed, wind, gather, ambient visitor; tested in Node), `particles` (the WebGPU field: wires `web`, `reveal`, `network`, `compositor`, `library`, `folds`), `materials` + `links` (pure logic from TouchWall: which material, bridges), `particles-webgl` (the WebGL2 field), `photos` (photo pixels for WebGL2), `overlay` (debug view), `sound` (the soundscape from `sound.json`: drone + a panned sound per person), `watchdog`. Shaders: `particles.wgsl` (the web), `sim.wgsl` (shared physics, the wake), `reveal.wgsl` (materials), `composite`, `density`, `glow`, `sprite`, `noise`, `folds`, `grade`. They come from TouchWall, which ports TouchDesigner: keep names, constants and hash salts (`hashU`/`rnd` in `materials.js` must give the same numbers as `particles.wgsl`).
 
 ## Commands
 
 ```bash
 cd WallDemoKinect
 npm install
-npm start                  # real Kinect (Windows: starts kinect-bridge/bin/KinectBridge.exe)
+npm start                  # the page in the default browser on localhost:8080, webcam people (scripts/serve.js)
+npm run app                # the Electron app with the real Kinect (Windows: starts kinect-bridge/bin/KinectBridge.exe)
 npm run start:kinect-sim   # simulated people, any OS
-npm test                   # people.js logic test (Node) + smoke test: launches Electron, needs a GPU/desktop session
+npm test                   # people.js + sound.js logic tests (Node) + smoke test: launches Electron, needs a GPU/desktop session
 npm run dist:win           # Windows installer (build the bridge first)
 npm run dist:mac           # macOS arm64 dmg
 ```

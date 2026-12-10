@@ -149,6 +149,7 @@ The particle state (position, velocity, colour) never leaves the GPU.
 │   │   ├── config.js         every tuning value (CFG) and URL parameter
 │   │   ├── kinect.js         connection to the Kinect Bridge + the simulator
 │   │   ├── camera.js         webcam instead of a Kinect (--camera); detector.worker.js runs MediaPipe
+│   │   ├── sound.js          the soundscape: drone + a sound per person that moves with them (settings: ../sound.json)
 │   │   ├── people.js         bodies → per-person wind and gather, the ambient visitor (pure logic, tested in Node)
 │   │   ├── particles.js      WebGPU field (TouchWall's particle system): renderer, camera, one frame
 │   │   ├── web.js, reveal.js the web and the materials: compute step + sprites (folds.js: fold light)
@@ -162,8 +163,10 @@ The particle state (position, velocity, colour) never leaves the GPU.
 │   │   └── shaders/          WGSL: particles, sim, reveal, composite, density, glow, sprite, noise, folds, grade; gl/: the WebGL2 field
 │   ├── photos/               213 product photos + photos.csv, groups.csv, colors.csv, cutout/, depth/
 │   ├── kinect-bridge/        C# Kinect Bridge (Bridge.cs, Server.cs) + build.bat
-│   ├── test/                 people.test.mjs: wind/gather logic
+│   ├── sound.json            the sound, exported from the Data Web sound tool
+│   ├── test/                 people.test.mjs: wind/gather logic; sound.test.mjs: note names
 │   ├── scripts/smoke-test.js starts the real app and checks it draws (npm test)
+│   ├── scripts/serve.js      npm start: the page on localhost for a browser
 │   ├── vendor/three/         three.js r187 (WebGPU build + the blur addon), for offline use
 │   ├── vendor/mediapipe/     MediaPipe Tasks Vision + person detector model (--camera only)
 │   └── vendor/three-webgl/   three.js r160 (WebGL build), for the WebGL2 field
@@ -217,8 +220,9 @@ Double-click `WallDemoKinect\kinect-bridge\build.bat`. It creates `kinect-bridge
 
 ```bash
 cd WallDemoKinect
-npm start                  # with the Kinect (on Windows the app starts the bridge itself)
-npm run start:kinect-sim   # without a Kinect: simulated people (any OS)
+npm start                  # in the browser with the webcam, http://localhost:8080 (any OS, needs WebGPU)
+npm run app                # the app with the Kinect (on Windows the app starts the bridge itself)
+npm run start:kinect-sim   # the app without a Kinect: simulated people (any OS)
 ```
 
 | Flag | Effect |
@@ -229,7 +233,7 @@ npm run start:kinect-sim   # without a Kinect: simulated people (any OS)
 | `--no-kinect` | do not start or connect to the bridge |
 | `--points=250000` | fewer particles, for a slower GPU (default 400000) |
 
-Keys: **D** debug view (infrared + arrows), **H** hide the panel, **F** full screen, **Shift+K** simulator, **Shift+W** test the watchdog. Drag with the mouse to act as a person. Details: [WallDemoKinect/README.md](WallDemoKinect/README.md).
+Keys: **D** debug view (infrared + arrows), **S** sound on/off, **H** hide the panel, **F** full screen, **Shift+K** simulator, **Shift+W** test the watchdog. Drag with the mouse to act as a person. Details: [WallDemoKinect/README.md](WallDemoKinect/README.md).
 
 The experiments (Windows + Kinect): in `experiments/KinectExplorer/` or `experiments/KinectTouchWall/`, double-click `build.bat` once, then `start.bat`. Each folder has a Dutch guide (`LEESMIJ.txt`).
 
@@ -311,7 +315,7 @@ The macOS build is not signed with a paid Apple certificate: right-click the app
 
 **TouchWall's particle system** (Dec 2026, macOS, Apple M-series, Electron 35): the WebGPU field with 400k + 480k particles runs at ~55 fps; materials form at the simulator's standing people and by themselves when nobody is there; walkers leave a wake; `--webgl` still draws the WebGL2 field. The webcam path was tested with a generated video stream (MediaPipe loads offline, ~8 results/s in its worker, the wall stays ~50 fps), **not yet with a real camera and real people**.
 
-**Not tested:** WebGPU on a Windows GPU that has it (the exhibition PC; TouchWall's field needs more of the GPU than the previous one: 880k particles plus bloom), the Windows installer. Run `build.bat`, `npm start` and the debug view on the Kinect PC before the event.
+**Not tested:** WebGPU on a Windows GPU that has it (the exhibition PC; TouchWall's field needs more of the GPU than the previous one: 880k particles plus bloom), the Windows installer. Run `build.bat`, `npm run app` and the debug view on the Kinect PC before the event.
 
 ---
 
