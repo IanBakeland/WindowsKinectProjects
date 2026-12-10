@@ -27,6 +27,8 @@ app.commandLine.appendSwitch('enable-gpu-rasterization');
 app.commandLine.appendSwitch('disable-renderer-backgrounding');
 app.commandLine.appendSwitch('disable-background-timer-throttling');
 app.commandLine.appendSwitch('disable-backgrounding-occluded-windows');
+// The wall runs unattended: its sound (src/sound.js) must start without anyone clicking first
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 
 // Register custom privileged scheme so ES Modules, ImportMaps, the Fetch API and WebGPU work 100% offline
 // without opening any network port or triggering Windows Firewall popups.
@@ -56,6 +58,7 @@ const MIME_TYPES = {
   '.webp': 'image/webp',
   '.mjs': 'text/javascript; charset=utf-8',
   '.wasm': 'application/wasm',   // MediaPipe (--camera): streaming compilation needs this type
+  '.json': 'application/json',   // sound.json
 };
 
 // ─── Watchdog Configuration & State ─────────────────────────────────────────

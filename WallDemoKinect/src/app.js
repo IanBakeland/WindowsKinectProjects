@@ -1,10 +1,11 @@
 // ─── Data Web wall: entry point ─────────────────────────────────────────────
 // Loaded by index.html. Loads the photos, starts the GPU field and runs the main loop:
-//   Kinect bodies (+ mouse) → people.js (wind / gather) → particles.js (GPU) → debug overlay → watchdog
+//   Kinect bodies (+ mouse) → people.js (wind / gather) → particles.js (GPU) + sound.js → debug overlay → watchdog
 import { AMBIENT_SLOT, CFG, MAX_PEOPLE, MOUSE_SLOT, params } from './config.js';
 import { loadPhotos } from './photos.js';
 import { createPeople } from './people.js';
 import { createKinect } from './kinect.js';
+import { createSound } from './sound.js';
 import { drawOverlay, resizeOverlay } from './overlay.js';
 import { watchdog, loadState, startWatchdog, frameRendered, simulateCrash, triggerWatchdogRecovery } from './watchdog.js';
 
@@ -14,6 +15,7 @@ const setMsg = s => { ui.msg.textContent = s; };
 
 const kinect = createKinect(params);
 const people = createPeople(CFG);
+let sound = null;   // null until sound.json is loaded, or if it could not be
 
 // A watchdog restart continues where the old window stopped: same moment in the flow, same debug view.
 const saved = loadState();
@@ -33,6 +35,11 @@ canvas.addEventListener('pointerleave', () => { mouse.down = false; });
 
 // ─── Keyboard (F / F11 / Esc for fullscreen are handled by main.js) ─────────
 addEventListener('keydown', e => {
+  // a browser only allows audio after a click or key press (Electron at once): any key starts it, S mutes
+  if (sound) {
+    if (e.key.toLowerCase() === 's' && sound.state !== 'off') sound.toggle();
+    sound.start();
+  }
   if (e.key === 'W' && e.shiftKey) { setMsg('Simulating a frozen page: the watchdog will restart it…'); simulateCrash(); return; }
   if (e.key === 'K' && e.shiftKey) {
     kinect.simulate(!kinect.sim);
@@ -70,17 +77,24 @@ async function init() {
   backend = await pickBackend();
   // import only the chosen one: each loads its own three.js build. The WebGL2 field gets plain photo pixels;
   // the WebGPU field loads its photos, cut-outs and depth maps itself.
-  const [photos, { createParticles }] = await Promise.all([
+  const [photos, { createParticles }, loadedSound] = await Promise.all([
     backend === 'webgl' ? loadPhotos(CFG.photoSize) : null,
     import(backend === 'webgpu' ? './particles.js' : './particles-webgl.js'),
+    // the wall runs without sound rather than not at all
+    createSound().catch(err => { console.error('No sound:', err); return null; }),
   ]);
+  sound = loadedSound;
   const field = await createParticles({
     canvas, photos,
     // the GPU was reset (driver update, sleep, crash): the device is gone, so start a fresh window
     onDeviceLost: info => triggerWatchdogRecovery(`webgpu-device-lost:${info && info.message}`),
   });
   setMsg('');
-  window.dataWeb = { CFG, people, kinect, field, simulateCrash };   // live tuning in the DevTools console
+  window.dataWeb = { CFG, people, kinect, field, sound, simulateCrash };   // live tuning in the DevTools console
+  if (sound) {
+    sound.start();
+    addEventListener('pointerdown', () => sound.start());
+  }
 
   const resize = () => { field.resize(); resizeOverlay(); };
   addEventListener('resize', resize);
@@ -118,6 +132,7 @@ async function init() {
     people.update(dt, samples, field.wall.x);
 
     field.render(dt, time, people.slots);
+    if (sound) sound.update(dt, people.slots, field.wall);
     drawOverlay(field, people, kinect);
     statFrames++;
     // frames counted over the interval: an average of 1/dt would overstate it when frame times vary
@@ -145,5 +160,6 @@ function updateStats(field) {
     `particles  ${(field.count / 1000).toFixed(0)}k · ${field.backend}\n` +
     `kinect     ${kinectStatus()}\n` +
     `people     ${seen.length} · ${walking} walking · ${standing} standing\n` +
+    `sound      ${!sound ? 'none (see console)' : sound.state === 'off' ? 'click or press a key' : sound.state}\n` +
     `watchdog   ${watchdog.status}`;
 }

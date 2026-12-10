@@ -11,7 +11,7 @@
     "app": "electron .",
     "start:kinect-sim": "electron . --kinect-sim",
     "start:camera": "electron . --camera",
-    "test": "node --test test/people.test.mjs && node scripts/smoke-test.js",
+    "test": "node --test test/*.test.mjs && node scripts/smoke-test.js",
     "dist:mac": "electron-builder --mac dmg --arm64",
     "dist:win": "electron-builder --win nsis --x64",
     "dist:win:webgl": "electron-builder --win nsis --x64 -c.extraMetadata.forceWebgl=true -c.win.artifactName=Data-Web-Wall-Demo-Setup-win-x64-webgl.exe",
@@ -29,6 +29,7 @@
       "src/**/*",
       "vendor/**/*",
       "photos/**/*",
+      "sound.json",
       "package.json"
     ],
     "mac": {
