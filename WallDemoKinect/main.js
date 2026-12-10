@@ -49,6 +49,7 @@ const MIME_TYPES = {
   '.glsl': 'text/plain; charset=utf-8',
   '.csv': 'text/csv; charset=utf-8',
   '.jpg': 'image/jpeg',
+  '.webp': 'image/webp',
 };
 
 // ─── Watchdog Configuration & State ─────────────────────────────────────────

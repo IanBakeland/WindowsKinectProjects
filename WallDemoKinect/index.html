@@ -5,18 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Data Web</title>
 <link rel="stylesheet" href="styles.css">
-<!-- three.js is served from vendor/ (no CDN), so the wall also runs offline: r187 (WebGPU build) for
-     src/particles.js, r160 (WebGL build) for src/particles-webgl.js on GPUs without WebGPU -->
+<!-- three.js is served from vendor/ (no CDN), so the wall also runs offline: r187 (WebGPU build, + the blur
+     addon for the bloom) for src/particles.js, r160 (WebGL build) for src/particles-webgl.js on GPUs without WebGPU -->
 <script type="importmap">
 { "imports": {
   "three/webgpu": "./vendor/three/three.webgpu.js",
   "three/tsl": "./vendor/three/three.tsl.js",
+  "three/addons/": "./vendor/three/addons/",
   "three/webgl": "./vendor/three-webgl/three.module.js"
 } }
 </script>
 </head>
 <body>
-<canvas id="gl" role="img" aria-label="Particle wall: product photos as drifting clouds. Walk past and they move with you, stand still and the material gathers in front of you."></canvas>
+<canvas id="gl" role="img" aria-label="Particle wall: product photos as drifting clouds. Walk past and they move with you, stand still and a material forms in front of you."></canvas>
 <canvas id="overlay"></canvas>
 <canvas id="kpreview" width="512" height="424"></canvas>
 
@@ -26,7 +27,7 @@
   <div id="msg" role="status"></div>
   <div id="keys">
     <kbd>walk</kbd><span>the particles move with you</span>
-    <kbd>stand</kbd><span>the material gathers in front of you</span>
+    <kbd>stand</kbd><span>a material forms in front of you</span>
     <kbd>drag</kbd><span>test with the mouse (hold still to gather)</span>
     <kbd>D</kbd><span>debug: infrared view + movement arrows</span>
     <kbd>Shift+K</kbd><span>Kinect simulator on/off</span>

@@ -1,12 +1,15 @@
 // ─── The particle field, WebGL2 version ─────────────────────────────────────
-// The same field as particles.js, for GPUs without WebGPU. Older chips such as the Intel HD 4000 have no
+// A simpler field than particles.js (the earlier WebGPU field, kept as it was), for GPUs without WebGPU: the
+// same drifting photo forms, wind and gather, but no materials built from cut-outs, no bridges and no bloom.
+// TouchWall's field needs WGSL compute shaders; porting it to WebGL2 would be a separate project. Older chips such as the Intel HD 4000 have no
 // Direct3D 12 or Vulkan driver, so Chromium offers them no WebGPU adapter (or only a CPU fallback), while
 // WebGL2 runs fine on them through Direct3D 11. app.js picks this module when WebGPU is not really there.
 //
 // WebGL2 has no compute shaders, so the simulation runs the way three's GPUComputationRenderer does it:
 // the particle state lives in float textures (one texel per particle) and a fragment shader computes the
 // next frame into a second set of textures, ping-pong. One pass writes position, velocity and colour at
-// once (multiple render targets). The shaders in shaders/gl/ are ports of the WGSL files, same maths.
+// once (multiple render targets). Shaders: shaders/gl/ (noise, folds and grade are ports of the WGSL files of
+// the same name).
 //
 // Uses three r160 (vendor/three-webgl/, the WebGL build), not the r187 WebGPU build of particles.js.
 import * as THREE from 'three/webgl';
@@ -69,7 +72,7 @@ export async function createParticles({ canvas, photos, onDeviceLost }) {
   // ─── Camera: the wall width exactly fills the horizontal field of view ─────
   const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 100);
   const halfFov = THREE.MathUtils.degToRad(FOV / 2);
-  const wall = { x: CFG.field.wallWidth, y: 1 };
+  const wall = { x: CFG.webgl.wallWidth, y: 1 };
   let camDistance = 1;
 
   // ─── Folds: surface light for the whole wall, once per frame ───────────────
@@ -127,7 +130,7 @@ export async function createParticles({ canvas, photos, onDeviceLost }) {
 
   function resize() {
     const w = innerWidth, h = innerHeight;
-    wall.x = CFG.field.wallWidth;
+    wall.x = CFG.webgl.wallWidth;
     wall.y = wall.x * h / w;
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.setSize(w, h);
@@ -145,7 +148,7 @@ export async function createParticles({ canvas, photos, onDeviceLost }) {
   let restart = true;
   // One frame. time = flow time (s), people = people.js slots.
   function render(dt, time, people) {
-    const f = CFG.field, p = CFG.people;
+    const f = CFG.webgl, p = CFG.people;
     renderer.setClearColor(black, 1);
 
     foldPass.material.uniforms.fold.value.set(wall.x, wall.y, time, 0);

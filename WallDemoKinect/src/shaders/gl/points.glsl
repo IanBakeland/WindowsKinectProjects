@@ -1,4 +1,4 @@
-// Particle sprites for the WebGL2 path: the same look as ../sprite.wgsl (see there).
+// Particle sprites for the WebGL2 path: a small lit sphere per particle, like ../sprite.wgsl.
 // One point per particle, read straight from the simulation's state textures (texel = particle index).
 // Point size in pixels like the WebGPU sprites: misc.x is "px at 1280 wide", pxScale converts.
 // particles-webgl.js splits this file into the vertex and the fragment shader at the marker line below.

@@ -40,3 +40,18 @@ test('a person who leaves fades out; a new one appears where they are', () => {
   people.update(1 / 30, [{ slot: 0, t: 100, x: -1, z: 2 }], 6);
   assert.equal(s.x, -1 * 6 / CFG.kinect.width, 'no slide across the wall from the old position');
 });
+
+test('nobody there: the ambient visitor gathers a material now and then, and leaves when someone comes', async () => {
+  const { AMBIENT_SLOT } = await import('../src/config.js');
+  const a = CFG.people.ambient, people = createPeople(CFG, () => 0.75), s = people.slots[AMBIENT_SLOT];
+  const idle = seconds => { for (let i = 0; i < 30 * seconds; i++) people.update(1 / 30, [], 6); };
+  idle(a.gap - 0.5);
+  assert.equal(s.seen, false, 'not before the gap');
+  idle(1 + CFG.people.stillDelay + CFG.people.attack);
+  assert.equal(s.gather, 1, 'stands still, so it gathers');
+  assert.equal(s.wind, 0);
+  assert.ok(Math.abs(s.x - 0.25 * a.spread * 6) < 1e-9, `at the random spot, on the wall: ${s.x}`);
+  run(people, 0, CFG.people.release + 0.5, () => 1);
+  assert.equal(s.seen, false, 'a real person sends it away');
+  assert.equal(s.gather, 0);
+});

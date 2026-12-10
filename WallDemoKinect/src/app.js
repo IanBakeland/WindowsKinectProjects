@@ -1,7 +1,7 @@
 // ─── Data Web wall: entry point ─────────────────────────────────────────────
 // Loaded by index.html. Loads the photos, starts the GPU field and runs the main loop:
 //   Kinect bodies (+ mouse) → people.js (wind / gather) → particles.js (GPU) → debug overlay → watchdog
-import { CFG, MAX_PEOPLE, MOUSE_SLOT, params } from './config.js';
+import { AMBIENT_SLOT, CFG, MAX_PEOPLE, MOUSE_SLOT, params } from './config.js';
 import { loadPhotos } from './photos.js';
 import { createPeople } from './people.js';
 import { createKinect } from './kinect.js';
@@ -67,10 +67,12 @@ async function pickBackend() {
 
 async function init() {
   setMsg('Loading photos…');
-  // import only the chosen one: each loads its own three.js build
+  backend = await pickBackend();
+  // import only the chosen one: each loads its own three.js build. The WebGL2 field gets plain photo pixels;
+  // the WebGPU field loads its photos, cut-outs and depth maps itself.
   const [photos, { createParticles }] = await Promise.all([
-    loadPhotos(CFG.photoSize),
-    pickBackend().then(b => import((backend = b) === 'webgpu' ? './particles.js' : './particles-webgl.js')),
+    backend === 'webgl' ? loadPhotos(CFG.photoSize) : null,
+    import(backend === 'webgpu' ? './particles.js' : './particles-webgl.js'),
   ]);
   const field = await createParticles({
     canvas, photos,
@@ -136,7 +138,7 @@ function kinectStatus() {
 }
 
 function updateStats(field) {
-  const seen = people.slots.filter(s => s.seen);
+  const seen = people.slots.filter((s, i) => s.seen && i !== AMBIENT_SLOT);
   const walking = seen.filter(s => s.wind > 0.5).length, standing = seen.filter(s => s.gather > 0).length;
   ui.stats.textContent =
     `fps        ${watchdog.fps.toFixed(0)}\n` +

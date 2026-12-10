@@ -1,9 +1,11 @@
-// Sprite for every particle: a small lit sphere times the particle colour.
+// Sprite for the material particles: a small, crisp lit sphere times the
+// particle colour, so letters and materials stay sharp and readable (the web uses the soft
+// glow.wgsl).
 //
-// Port of /project1/particle_field/geo_particles/glsl_sphere (pixel shader, a 64x64
-// texture in TouchDesigner) combined with pointsprite_points, which multiplies that
-// texture by each point's Color. Here the sphere is computed per pixel instead of
-// being read from a texture: same formula, no texture needed.
+// Port of /project1/particle_field/geo_reveal/glsl_sphere and geo_concepts/glsl_sphere
+// (pixel shaders, a 64x64 texture in TouchDesigner) combined with pointsprite_points, which
+// multiplies that texture by each point's Color. Here the sphere is computed per pixel
+// instead of being read from a texture: same formula, no texture needed.
 //
 // uv    = position inside the sprite quad (0..1, v up)
 // color = the particle colour (rgb + alpha) from the simulation

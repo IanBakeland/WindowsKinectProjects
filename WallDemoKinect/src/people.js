@@ -3,12 +3,15 @@
 // the wall and how fast they move over the floor, and turns that into the two things the shader reads:
 //   wind   0..1  walking past: particles around the person are dragged along with them
 //   gather 0..1  standing still for a moment: the material under them assembles into a shape
+// While nobody is there, slot AMBIENT_SLOT is an invisible visitor who now and then stands still at a random
+// spot for a while, so the wall forms a material by itself and dissolves it again, calmly.
 // Pure logic, no DOM or three.js, so test/people.test.mjs runs it in Node.
-import { MAX_PEOPLE } from './config.js';
+import { AMBIENT_SLOT, MAX_PEOPLE } from './config.js';
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
-export function createPeople(cfg) {
+// random: 0..1, replaceable so the test is repeatable
+export function createPeople(cfg, random = Math.random) {
   const slots = Array.from({ length: MAX_PEOPLE }, () => ({
     seen: false,          // in view this frame
     t: -1,                // timestamp of the last sample (s), -1 = no previous sample
@@ -20,6 +23,7 @@ export function createPeople(cfg) {
     still: 0,             // seconds standing still
     wind: 0, gather: 0,   // 0..1, eased
   }));
+  const ambient = { on: false, timer: 0, x: 0 };   // x: floor position (m), like a person's fx
 
   // samples: [{ slot, t, x, z }] · x = metres across the room (+ = the wall's right), z = metres from the
   // sensor, t = sensor timestamp (s). A slot without a sample this frame is someone who left.
@@ -39,6 +43,19 @@ export function createPeople(cfg) {
         s.vfz += ((smp.z - s.fz) / st - s.vfz) * k;
       } else if (st !== 0) { s.vfx = 0; s.vfz = 0; }
       if (st !== 0) { s.fx = smp.x; s.fz = smp.z; s.t = smp.t; }
+    }
+    // The ambient visitor only comes while nobody is in view, and leaves the moment someone arrives.
+    const a = p.ambient;
+    ambient.timer += dt;
+    if (samples.length > 0) { ambient.on = false; ambient.timer = 0; }
+    else if (ambient.on && ambient.timer > a.hold) { ambient.on = false; ambient.timer = 0; }
+    else if (!ambient.on && ambient.timer > a.gap) {
+      ambient.on = true; ambient.timer = 0;
+      ambient.x = (random() - 0.5) * a.spread * cfg.kinect.width;
+    }
+    if (ambient.on) {   // a person who stands perfectly still: speed 0, no velocity sample needed
+      const s = slots[AMBIENT_SLOT];
+      s.seen = true; s.fx = ambient.x; s.fz = 0; s.vfx = 0; s.vfz = 0;
     }
     for (const s of slots) {
       if (!s.seen) { s.t = -1; s.still = 0; s.speed = 0; s.vfx = 0; s.vfz = 0; }

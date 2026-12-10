@@ -1,7 +1,8 @@
 // Particle field + physics for the WebGL2 path, one step per frame.
 //
-// A line-by-line port of ../particles.wgsl: same maths, same rnd() salts, so both paths draw the same
-// wall. Read that file for what everything means. A change in one needs the same change in the other.
+// A line-by-line port of the earlier WebGPU field's particles.wgsl (in git history before TouchWall's
+// particle system replaced it): same maths, same rnd() salts. This WebGL2 field is kept as it was, for
+// GPUs without WebGPU; it has no materials, bridges or bloom (see particles-webgl.js).
 //
 // WebGL2 has no compute shaders, so this is a fragment shader over the state textures (like three's
 // GPUComputationRenderer): texel (x, y) holds particle y * side + x, and the three outputs are written
