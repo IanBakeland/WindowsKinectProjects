@@ -1,6 +1,6 @@
 @echo off
 rem Builds bin\KinectBridge.exe with the C# compiler that comes with Windows, against the Kinect SDK 2.0,
-rem and copies Microsoft.Kinect.dll next to it. Run once before npm start / npm run dist:win.
+rem and copies Microsoft.Kinect.dll next to it. Run once before npm run app / npm run dist:win.
 rem No Visual Studio needed.
 setlocal
 cd /d "%~dp0"
